@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { randomQuotes, rng } from './gen.mjs';
 import { golden as ledgerGolden } from './ledger-golden.mjs';
+import { golden as pipelineGolden } from './pipeline-golden.mjs';
 import { exactLanded } from './exact.mjs';
 
 const todo = (what) => () => { throw new Error(`TODO: ${what}`); };
@@ -50,6 +51,14 @@ const VALID = {
   EXPORT: () => ({ format: 'csv', approvalSeq: 0, rowCount: 4, fileHash: '12'.repeat(32) }),
   OVERRIDE: () => ({ quoteId: 'A', field: 'freight.main', old: 3150, new: 3300, reasonCode: 'SUPPLIER_CONFIRMED' }),
 };
+// E7 pipeline helpers (slice 4). One fixed run time, never the clock.
+const AT = '2026-12-21T09:00:00Z';
+const types = (L) => L.entries().map((x) => x.type);
+const pipe = (e, s, opts = {}, quotes = s.quotes, L = e.createLedger()) => ({ L, r: e.runPipeline(s.rfq, quotes, s.assumptions, { ledger: L, at: AT, ...opts }) });
+// Replace a field with a getter that counts its reads, so a case can prove a stage never ran.
+const counted = (q, field) => { const v = q[field]; const c = { n: 0 }; Object.defineProperty(q, field, { get() { c.n++; return v; }, enumerable: true, configurable: true }); return c; };
+const deepFrozen = (o) => o === null || typeof o !== 'object' || (Object.isFrozen(o) && Object.values(o).every(deepFrozen));
+const DECISION = { reviewer: 'Test Reviewer', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] };
 export const E1_KEY = {
   A: { qty: 500, lines: LINES(9507042, 315000, 29466, 2642958, 32932, 11884, 15000, 0, 58605, 218564), total: 12831451, unit: 256.629, sticker: 190.1408, memo: 85543 },
   B: { qty: 400, lines: LINES(8560000, 50000, 0, 232960, 28820, 10400, 15000, 0, 0, 145364), total: 9042544, unit: 226.0636, sticker: 214 },
@@ -406,4 +415,164 @@ export const cases = [
       const src = readFileSync(new URL('../src/engine/index.mjs', import.meta.url), 'utf8');
       assert.ok(!/Date\.now\s*\(|new\s+Date\s*\(|performance\.now|Math\.random|crypto\./.test(src), 'engine reads a clock or random source');
       for (const m of src.matchAll(/from\s+['"]([^'"]+)['"]|import\s*\(/g)) assert.ok(m[1]?.startsWith('./'), `engine imports ${m[1] ?? 'dynamically'}`); } },
+  // ---------- E7 Pipeline (slice 4; reviews/reliability/slice-4.md item 7) ----------
+  { id: 'E7.1', set: 'E7', title: 'Pipeline output is identical to compare(), byte for byte', run: (e, s) => {
+      const noCur = quote(s, 'B'); delete noCur.currency; const fn = quote(s, 'C'); fn.id = 'F'; fn.extra = () => 1;
+      const mixed = [quote(s, 'A'), null, noCur, quote(s, 'A'), { ...quote(s, 'C'), id: '_rfq' }, quote(s, 'C'), fn, quote(s, 'D')];
+      for (const [rfq, qs] of [[s.rfq, s.quotes], [s.rfq, randomQuotes(500)], [s.rfq, randomQuotes(200, 7)], [s.rfq, mixed], [{ ...s.rfq, today: undefined }, s.quotes]]) {
+        const p = e.runPipeline(rfq, qs, s.assumptions, { ledger: e.createLedger(), at: AT }); const d = e.compare(rfq, qs, s.assumptions);
+        assert.ok(Object.isFrozen(p)); assert.deepEqual(Object.keys(p).sort(), ['halted', 'output']); assert.equal(p.halted, false);
+        assert.deepStrictEqual(p.output, d);
+        assert.equal(JSON.stringify(p.output), JSON.stringify(d), 'key order differs');
+        assert.equal(e.sha256Hex(e.canonicalJson(p.output)), e.sha256Hex(e.canonicalJson(d)));
+        for (const k of ['results', 'flags', 'flagNotes']) assert.equal(Object.getPrototypeOf(p.output[k]), null, k);
+        assert.ok(deepFrozen(p.output), 'output not deep frozen');
+        refuses(() => e.approve(p.output, {}), 'MISSING_REVIEWER'); // branded: gets past the comparison check
+      }
+      // Both paths share the stages, so pin the pre-refactor compare() output for the mixed list (key order included).
+      assert.equal(nodeSha(JSON.stringify(e.compare(s.rfq, mixed, s.assumptions))), '926c46caa723ad4ea15c3ceb07e222da75c93a477a6b569d494db10434ddeb0c', 'compare() output changed from slice 3'); } },
+  { id: 'E7.2', set: 'E7', title: 'A normal run writes 4 chained stage checkpoints then COMPARE_RUN, matching an independent golden', run: (e, s) => {
+      const { L, r } = pipe(e, s); const es = L.entries(); const p = es.map((x) => x.payload);
+      assert.deepEqual(e.STAGES, ['ingest', 'validate', 'cost', 'rank']); assert.ok(Object.isFrozen(e.STAGES));
+      assert.deepEqual(types(L), ['STAGE_CHECKPOINT', 'STAGE_CHECKPOINT', 'STAGE_CHECKPOINT', 'STAGE_CHECKPOINT', 'COMPARE_RUN']);
+      assert.deepEqual(p.slice(0, 4).map((x) => x.stage), e.STAGES);
+      assert.equal(p[0].inHash, p[0].outHash); assert.equal(p[0].inHash, p[4].inputsHash);
+      for (let i = 0; i < 3; i++) assert.equal(p[i].outHash, p[i + 1].inHash, `chain ${i}`);
+      const oh = e.sha256Hex(e.canonicalJson(r.output)); assert.equal(p[3].outHash, oh); assert.equal(p[4].outputHash, oh);
+      assert.deepEqual(p[4].rankedIds, r.output.ranked.map((x) => x.id));
+      assert.equal(p[4].flagCount, Object.keys(r.output.flags).reduce((n, k) => n + r.output.flags[k].length, 0));
+      assert.ok(es.every((x) => x.at === AT)); assert.equal(L.verify().ok, true); assert.equal(e.verifyJsonl(L.toJsonl(), L.head()).ok, true);
+      const g = pipelineGolden(s, r.output, AT);
+      assert.equal(g.inputsHash, 'c7cc99f926a650bbfde2f02b460abc95e3b50e7d887343e03c5be988ccab67c0', 'seed inputsHash literal');
+      assert.equal(g.validateHash, '91d7aae63c7d1468a1be00cf739bdfe3a24c6413f37623e66b7399eede2673e2', 'seed validate hash literal');
+      assert.equal(p[0].inHash, g.inputsHash); assert.equal(p[1].outHash, g.validateHash); assert.equal(p[2].outHash, g.costHash); assert.equal(oh, g.outputHash);
+      assert.deepEqual(es.map((x) => x.hash), g.hashes); assert.equal(L.head(), g.head);
+      const src = readFileSync(new URL('./pipeline-golden.mjs', import.meta.url), 'utf8');
+      for (const m of src.matchAll(/from\s+['"]([^'"]+)['"]/g)) assert.equal(m[1], 'node:crypto', 'golden imports only node:crypto');
+      assert.ok(!/import\s*\(|require\s*\(/.test(src), 'golden must not import dynamically');
+      // flagCount counts NEEDS INPUT and RFQ flags too (audit slice-4 N1a): one ranked quote plus one abstaining quote.
+      const noCur = quote(s, 'A'); delete noCur.currency;
+      const f = pipe(e, s, {}, [quote(s, 'B'), noCur]); const fo = f.r.output;
+      assert.ok(fo.flags._rfq.includes('SINGLE VALID QUOTE') && fo.flags.A.includes('NEEDS INPUT'));
+      assert.equal(f.L.entries().at(-1).payload.flagCount, Object.keys(fo.flags).reduce((n, k) => n + fo.flags[k].length, 0)); } },
+  { id: 'E7.3', set: 'E7', title: 'Halt before each stage: HALTED recorded, no ranking returned, fail closed, B1 change checks', run: (e, s) => {
+      for (let k = 0; k < 4; k++) {
+        const calls = []; const g = quote(s, 'A'); g.id = 'G'; const c = counted(g, 'currency');
+        const { L, r } = pipe(e, s, { halt: (st) => { calls.push(st); return st === e.STAGES[k] ? 'TEST_STOP' : null; } }, [...s.quotes, g]);
+        assert.ok(Object.isFrozen(r) && Object.isFrozen(r.completed)); assert.deepEqual(Object.keys(r).sort(), ['completed', 'halted', 'reasonCode', 'stage']);
+        assert.deepEqual({ ...r, completed: [...r.completed] }, { halted: true, stage: e.STAGES[k], reasonCode: 'TEST_STOP', completed: e.STAGES.slice(0, k) });
+        assert.deepEqual(calls, e.STAGES.slice(0, k + 1));
+        assert.deepEqual(types(L), [...Array(k).fill('STAGE_CHECKPOINT'), 'HALTED']);
+        assert.deepEqual({ ...L.entries().at(-1).payload }, { stage: e.STAGES[k], reasonCode: 'TEST_STOP' });
+        refuses(() => e.approve(r, DECISION), 'NOT_A_COMPARISON'); assert.equal(L.verify().ok, true);
+        if (k <= 1) assert.equal(c.n, 0, `validate ran after a halt at ${e.STAGES[k]}`);
+      }
+      for (const halt of [() => { throw new Error('boom'); }, () => {}, () => 'stop', () => 'A'.repeat(41), () => 42, () => new String('X'), 'x', null]) {
+        const { L, r } = pipe(e, s, { halt });
+        assert.equal(r.stage, 'ingest'); assert.equal(r.reasonCode, 'HALT_CHECK_FAILED'); assert.deepEqual(types(L), ['HALTED']);
+      }
+      const a = clone(s.assumptions); const L1 = e.createLedger();
+      const r1 = e.runPipeline(s.rfq, s.quotes, a, { ledger: L1, at: AT, halt: (st) => { if (st === 'cost') a.insuranceRate.value = -0.5; return null; } });
+      assert.equal(r1.stage, 'cost'); assert.equal(r1.reasonCode, 'INPUTS_CHANGED'); assert.deepEqual(types(L1), ['STAGE_CHECKPOINT', 'STAGE_CHECKPOINT', 'HALTED']);
+      const L2 = e.createLedger();
+      const r2 = e.runPipeline(s.rfq, s.quotes, s.assumptions, { ledger: L2, at: AT, halt: (st) => { if (st === 'validate') L2.append('INPUT_EDITED', edit(0), AT); return null; } });
+      assert.equal(r2.stage, 'validate'); assert.equal(r2.reasonCode, 'LEDGER_CHANGED'); assert.deepEqual(types(L2), ['STAGE_CHECKPOINT', 'INPUT_EDITED', 'HALTED']);
+      // A change wins over the halt's own code; inputs that turn unhashable count as changed (audit slice-4 N1b).
+      const a3 = clone(s.assumptions);
+      assert.equal(e.runPipeline(s.rfq, s.quotes, a3, { ledger: e.createLedger(), at: AT, halt: (st) => { if (st === 'cost') { a3.brokerFee.value = 1; return 'TEST_STOP'; } return null; } }).reasonCode, 'INPUTS_CHANGED');
+      const L4 = e.createLedger();
+      assert.equal(e.runPipeline(s.rfq, s.quotes, s.assumptions, { ledger: L4, at: AT, halt: (st) => { if (st === 'cost') { L4.append('INPUT_EDITED', edit(0), AT); return 'TEST_STOP'; } return null; } }).reasonCode, 'LEDGER_CHANGED');
+      const { proxy, revoke } = Proxy.revocable(clone(s.assumptions), {});
+      const r5 = e.runPipeline(s.rfq, s.quotes, proxy, { ledger: e.createLedger(), at: AT, halt: (st) => { if (st === 'cost') revoke(); return null; } });
+      assert.equal(r5.stage, 'cost'); assert.equal(r5.reasonCode, 'INPUTS_CHANGED'); } },
+  { id: 'E7.4', set: 'E7', title: 'A ledger refusal at each of the 5 appends stops the run with nothing returned', run: (e, s) => {
+      for (let p = 1; p <= 5; p++) {
+        const g = quote(s, 'A'); g.id = 'G'; const c = counted(g, 'currency');
+        const L = fill(e.createLedger(), 10001 - p, 0); const before = L.head();
+        refuses(() => e.runPipeline(s.rfq, [...s.quotes, g], s.assumptions, { ledger: L, at: AT }), 'LEDGER_FULL');
+        const es = L.entries(); assert.equal(es.length, 10000);
+        const tail = es.slice(10001 - p);
+        assert.ok(tail.every((x) => x.type === 'STAGE_CHECKPOINT')); assert.deepEqual(tail.map((x) => x.payload.stage), e.STAGES.slice(0, p - 1));
+        assert.ok(!es.some((x) => x.type === 'HALTED' || x.type === 'COMPARE_RUN'));
+        assert.equal(es[10000 - p].hash, before); assert.equal(L.verify().ok, true);
+        if (p === 1) assert.equal(c.n, 0, 'validate ran before the ingest checkpoint was stored');
+      } } },
+  { id: 'E7.5', set: 'E7', title: 'Time is one caller-supplied value, checked before any halt call or append', run: (e, s) => {
+      const a = pipe(e, s), b = pipe(e, s);
+      assert.equal(a.L.head(), b.L.head()); assert.equal(a.L.toJsonl(), b.L.toJsonl());
+      const L3 = e.createLedger(); e.runPipeline(s.rfq, s.quotes, s.assumptions, { ledger: L3, at: '2026-12-21T09:00:01Z' }); assert.notEqual(L3.head(), a.L.head());
+      for (const at of ['2026-02-29T00:00:00Z', '2026-12-21T24:00:00Z', '2026-12-21T09:00:00.000Z', undefined, 0, new Date(0)]) {
+        const L = e.createLedger(); let n = 0; const q = quote(s, 'A'); const c = counted(q, 'currency');
+        refuses(() => e.runPipeline(s.rfq, [q], s.assumptions, { ledger: L, at, halt: () => { n++; return null; } }), 'BAD_TIME');
+        assert.equal(L.entries().length, 0); assert.equal(n, 0, 'halt called before the time check'); assert.equal(c.n, 0);
+      }
+      const L4 = e.createLedger(); L4.append('INPUT_EDITED', edit(0), '2026-12-21T10:00:00Z');
+      refuses(() => e.runPipeline(s.rfq, s.quotes, s.assumptions, { ledger: L4, at: AT }), 'BAD_TIME'); assert.equal(L4.entries().length, 1);
+      const L5 = e.createLedger(); L5.append('INPUT_EDITED', edit(0), AT);
+      assert.equal(e.runPipeline(s.rfq, s.quotes, s.assumptions, { ledger: L5, at: AT }).halted, false); assert.equal(L5.entries().length, 6);
+      const fake = { append() {}, entries: () => [], head: () => ZERO64, toJsonl: () => '', verify: () => ({ ok: true }) };
+      for (const opts of [undefined, null, 'x', {}, { ledger: {} }, { ledger: fake }]) {
+        let n = 0; const o = opts && typeof opts === 'object' ? { ...opts, at: AT, halt: () => { n++; return null; } } : opts;
+        refuses(() => e.runPipeline(s.rfq, s.quotes, s.assumptions, o), 'NOT_A_LEDGER'); assert.equal(n, 0);
+      }
+      // Options that cannot be read refuse with a code, not a raw error (audit slice-4 N1c).
+      refuses(() => e.runPipeline(s.rfq, s.quotes, s.assumptions, { get ledger() { throw new Error('boom'); } }), 'NOT_A_LEDGER');
+      const ro = Proxy.revocable({}, {}); ro.revoke();
+      refuses(() => e.runPipeline(s.rfq, s.quotes, s.assumptions, ro.proxy), 'NOT_A_LEDGER'); } },
+  { id: 'E7.6', set: 'E7', title: 'Inputs are never changed; odd inputs give the same result on both paths; fingerprint tags pinned', run: (e, s) => {
+      const fresh = () => ({ rfq: clone(s.rfq), qs: clone(s.quotes), a: clone(s.assumptions) });
+      const same = (x, why) => assert.deepStrictEqual(x, { rfq: clone(s.rfq), qs: clone(s.quotes), a: clone(s.assumptions) }, why);
+      { const x = fresh(); e.runPipeline(x.rfq, x.qs, x.a, { ledger: e.createLedger(), at: AT }); same(x, 'full run'); assert.equal(Object.isFrozen(x.qs[0]), false); }
+      for (const st of e.STAGES) { const x = fresh(); e.runPipeline(x.rfq, x.qs, x.a, { ledger: e.createLedger(), at: AT, halt: (n) => (n === st ? 'TEST_STOP' : null) }); same(x, `halt at ${st}`); }
+      { const x = fresh(); refuses(() => e.runPipeline(x.rfq, x.qs, x.a, { ledger: fill(e.createLedger(), 9998, 0), at: AT }), 'LEDGER_FULL'); same(x, 'refused run'); }
+      const odd = [];
+      const q1 = quote(s, 'A'); q1.id = 'O1'; q1.extra = () => 1; odd.push(q1);
+      const q2 = quote(s, 'B'); q2.id = 'O2'; q2.dutyRate = undefined; odd.push(q2);
+      const q3 = quote(s, 'C'); q3.id = 'O3'; q3.priceBreaks[0].unitPrice = NaN; odd.push(q3);
+      const q4 = quote(s, 'D'); q4.id = 'O4'; q4.moq = 10n; odd.push(q4);
+      const q5 = quote(s, 'A'); q5.id = 'O5'; q5.supplier = 'Sup\uD800plier'; odd.push(q5);
+      const q6 = quote(s, 'B'); q6.id = 'O6'; q6['~'] = 'x'; odd.push(q6);
+      const po = e.runPipeline(s.rfq, odd, s.assumptions, { ledger: e.createLedger(), at: AT }).output;
+      assert.deepStrictEqual(po, e.compare(s.rfq, odd, s.assumptions));
+      const ih = (rfq, quotes, assumptions) => { const L = e.createLedger(); e.runPipeline(rfq, quotes, assumptions, { ledger: L, at: AT, halt: (st) => (st === 'validate' ? 'TEST_STOP' : null) }); return L.entries()[0].payload.inHash; };
+      // Tag format, typed by hand: keys sorted by code unit ("value" before "~"); undefined, NaN tags; a real "~" key becomes "~~".
+      assert.equal(ih({ a: undefined, '~': 1, n: NaN }, [], undefined), nodeSha('{"assumptions":{"~":"undefined"},"quotes":[],"rfq":{"a":{"~":"undefined"},"n":{"value":"NaN","~":"number"},"~~":1}}'));
+      assert.equal(ih({ f: () => 1 }, [], {}), ih({ f: () => 2 }, [], {}), 'functions are a lossy tag (stated limit)');
+      assert.notEqual(ih({ x: NaN }, [], {}), ih({ x: Infinity }, [], {}));
+      assert.notEqual(ih({ a: undefined }, [], {}), ih({}, [], {}));
+      assert.notEqual(ih({ x: { '~': 'undefined' } }, [], {}), ih({ x: undefined }, [], {}));
+      const g1 = quote(s, 'A'), g2 = quote(s, 'A'); const c1 = counted(g1, 'moq'), c2 = counted(g2, 'moq');
+      e.compare(s.rfq, [g1], s.assumptions); e.runPipeline(s.rfq, [g2], s.assumptions, { ledger: e.createLedger(), at: AT });
+      assert.ok(c1.n > 0); assert.equal(c2.n, c1.n, 'the pipeline runs a getter a different number of times than compare()');
+      // Fingerprinting reads array length by descriptor: a Proxy get trap never runs (audit slice-4 N1d).
+      let traps = 0; const arr = new Proxy(clone(s.quotes), { get(o, k, r) { if (k === 'length') traps++; return Reflect.get(o, k, r); } });
+      e.runPipeline(s.rfq, arr, s.assumptions, { ledger: e.createLedger(), at: AT, halt: (st) => (st === 'validate' ? 'TEST_STOP' : null) });
+      assert.equal(traps, 0, 'the input fingerprint ran a length trap'); } },
+  { id: 'E7.7', set: 'E7', title: 'STAGE_CHECKPOINT and HALTED payloads are closed', run: (e, s) => {
+      const L = e.createLedger(); const H = 'ab'.repeat(32);
+      L.append('STAGE_CHECKPOINT', { stage: 'cost', inHash: H, outHash: H }, AT); L.append('HALTED', { stage: 'ingest', reasonCode: 'TEST_STOP' }, AT);
+      const n = L.entries().length, head = L.head();
+      const badCp = [{ stage: 'review', inHash: H, outHash: H }, { stage: 'Ingest', inHash: H, outHash: H }, { stage: '', inHash: H, outHash: H }, { stage: 'cost', outHash: H },
+        { stage: 'cost', inHash: H, outHash: H, note: 'x' }, { stage: 'cost', inHash: H.toUpperCase(), outHash: H }, { stage: 'cost', inHash: H.slice(1), outHash: H }, { stage: 'cost', inHash: 5, outHash: H }];
+      const badHalt = [{ stage: 'cost', reasonCode: 'stop' }, { stage: 'cost', reasonCode: '' }, { stage: 'cost', reasonCode: 'A'.repeat(41) }, { stage: 'cost', reasonCode: 'A-B' },
+        { stage: 'export', reasonCode: 'TEST_STOP' }, { stage: 'cost', reasonCode: 'TEST_STOP', extra: 1 }];
+      for (const pl of badCp) refuses(() => L.append('STAGE_CHECKPOINT', pl, AT), 'BAD_PAYLOAD');
+      for (const pl of badHalt) refuses(() => L.append('HALTED', pl, AT), 'BAD_PAYLOAD');
+      assert.equal(L.entries().length, n); assert.equal(L.head(), head); assert.equal(L.verify().ok, true); } },
+  { id: 'E7.8', set: 'E7', title: 'Tampered pipeline logs are caught; known divergences refuse instead of ranking', run: (e, s) => {
+      const { L } = pipe(e, s); const ls = L.toJsonl().split('\n').slice(0, -1);
+      const o1 = JSON.parse(ls[1]); const h = o1.payload.outHash; const flipped = (h[0] === '0' ? '1' : '0') + h.slice(1);
+      assert.deepEqual(e.verifyJsonl(ls.map((l, i) => (i === 1 ? l.replace(h, flipped) : l)).join('\n') + '\n'), bad(1, 'BAD_HASH'));
+      const os = ls.map((l) => JSON.parse(l)); os[1].payload.outHash = flipped; os[1] = rehash(e, os[1]);
+      assert.deepEqual(e.verifyJsonl(os.map((o) => e.canonicalJson(o)).join('\n') + '\n'), bad(2, 'BAD_PREV'));
+      const cut = ls.slice(0, 4).join('\n') + '\n';
+      assert.equal(e.verifyJsonl(cut).ok, true); assert.deepEqual(e.verifyJsonl(cut, L.head()), bad(4, 'HEAD_MISMATCH'));
+      for (const id of ['X'.repeat(41), 'X\nY']) {
+        const q = quote(s, 'B'); q.id = id; assert.ok(e.compare(s.rfq, [q], s.assumptions).ranked.some((x) => x.id === id), 'compare ranks it');
+        const L2 = e.createLedger(); refuses(() => e.runPipeline(s.rfq, [q], s.assumptions, { ledger: L2, at: AT }), 'BAD_PAYLOAD');
+        assert.deepEqual(types(L2), Array(4).fill('STAGE_CHECKPOINT'));
+      }
+      const q = quote(s, 'B'); q.id = '\uD800'; const L3 = e.createLedger();
+      refuses(() => e.runPipeline(s.rfq, [q], s.assumptions, { ledger: L3, at: AT }), 'NOT_RECORDABLE');
+      assert.deepEqual(L3.entries().map((x) => x.payload.stage), ['ingest']); } },
 ];

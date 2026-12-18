@@ -1,0 +1,49 @@
+# Slice 4 harness run after audit N1 assertions, 2026-12-18T23:05:40Z, branch slice-4 (uncommitted)
+
+> slip-rfq-landed-cost@0.0.0 evals
+> node data/generate.mjs --check && node evals/run.mjs
+
+generator check: seed matches planted data, answer key is current
+
+Eval harness 
+
+Decision date: 2026-12-21 (from data/seed.json)
+Harness check: ok every case belongs to a set in evals/floors.json
+Harness check: ok evals/exact.mjs selfTest against the E1 hand calcs
+Harness check: ok data/answer-key.json matches the E1 literals in evals/cases.mjs
+Harness check: ok every E1 to E4 case gives the same result on both paths
+Harness check: ok pipeline output equals compare() output byte for byte
+
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           15/15   15/15     15     15        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    0/6     -         6      0         no      RED
+E6   Ledger          10/10   -         10     10        yes     GREEN
+E7   Pipeline        8/8     -         8      0         no      GREEN
+
+Cases that reached the pipeline: 43 of 43
+
+Failing cases (6):
+  x E5.1 Banner visible on load TODO: DOM check of public/index.html banner text
+  x E5.2 Every page number matches engine output TODO: DOM vs results/latest.json
+  x E5.3 Export disabled before approval, enabled after TODO: UI state check
+  x E5.4 CSV escapes = + - @ cells TODO: approve then exportCsv with a supplier named "=HYPERLINK(...)"
+  x E5.5 Audit log shows edits with old and new value, and the approval TODO: ledger entries check
+  x E5.6 Stranger loop under 2 minutes (manual, timed once by Lakshya) TODO: record the timed result in reviews/audit
+
+Gate: PASS (0 gating set(s) below floor)
+
+EXIT=0
+
+# npm run evals:strict
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           15/15   15/15     15     15        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    0/6     -         6      0         yes     RED
+E6   Ledger          10/10   -         10     10        yes     GREEN
+E7   Pipeline        8/8     -         8      0         yes     GREEN
+Gate: FAIL (1 gating set(s) below floor)
+EXIT=1

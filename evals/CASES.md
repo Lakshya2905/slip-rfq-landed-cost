@@ -197,3 +197,13 @@ Cross-check: E1.11 to E1.14 were computed by a throwaway exact-fraction script (
 - E6.8 The downloaded text reads back with the same head; reformatted or altered lines fail as NOT_CANONICAL or BAD_LINE; bad input never throws.
 - E6.9 Known limit: cutting entries off the end passes without the head and is caught as HEAD_MISMATCH with it; a malformed expected head is BAD_EXPECTED_HEAD.
 - E6.10 The ledger is independent: compare() output is unchanged by appends, two ledgers do not share state, and the engine reads no clock or random source.
+
+## E7 Pipeline (added at slice 4, Lakshya "4a", 2026-12-18; designs in reviews/reliability/slice-4.md item 7)
+- E7.1 runPipeline output equals compare() output byte for byte (deep equal with prototypes, JSON text, canonical hash, frozen, branded) on the seed, 500 and 200 generated quotes, a mixed list with bad, duplicate and abstaining quotes, and a missing decision date; the mixed list also matches the slice 3 compare() output hash.
+- E7.2 A normal run writes 4 STAGE_CHECKPOINT events (ingest, validate, cost, rank) then COMPARE_RUN; each inHash is the previous outHash; the rank outHash is the COMPARE_RUN outputHash; the head matches an independent script (evals/pipeline-golden.mjs, node:crypto only) and the seed inputsHash and validate hash are pinned literals.
+- E7.3 A halt before each stage records HALTED, returns no ranking (approve refuses it) and runs no later stage; a halt check that throws or returns anything but null or a valid code halts with HALT_CHECK_FAILED; a halt check that changes the inputs or the ledger halts with INPUTS_CHANGED or LEDGER_CHANGED.
+- E7.4 A ledger refusal at each of the 5 appends throws the Refusal, keeps the earlier checkpoints, writes no HALTED or COMPARE_RUN, and runs no stage after the refused one.
+- E7.5 The run time is checked before any halt call or append: bad times refuse BAD_TIME, an equal time is accepted, the same inputs and time give the same file, a missing or fake ledger refuses NOT_A_LEDGER.
+- E7.6 Inputs are never changed by full, halted or refused runs; odd inputs (function, undefined, NaN, BigInt, lone surrogate, a key named ~) give the same output on both paths; the fingerprint tag format is pinned and does not collide; getters run as often as in compare().
+- E7.7 STAGE_CHECKPOINT and HALTED payloads are closed: wrong stage, missing or extra field, bad hash or bad reason code is BAD_PAYLOAD with the ledger unchanged.
+- E7.8 Tampered pipeline logs are caught (BAD_HASH, BAD_PREV, HEAD_MISMATCH); known divergences refuse instead of ranking: an id over 40 characters or with a control character (BAD_PAYLOAD after 4 checkpoints), a lone-surrogate id (NOT_RECORDABLE after the ingest checkpoint).

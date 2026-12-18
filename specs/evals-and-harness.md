@@ -14,6 +14,7 @@ Prove that every number on the page is right and that the tool abstains when it 
 | E4 Ranking | sticker rank vs landed rank on seeded and generated RFQs | 5 | exact rank order |
 | E5 UI and exits | rendered page and exports | 6 | browser check plus file inspection |
 | E6 Ledger | append-only hash-chained log (added at slice 3) | 10 | exact hashes, tamper reasons, refusals |
+| E7 Pipeline | stages with ledger checkpoints and a halt switch (added at slice 4) | 8 | same output as compare(), exact event sequences and hashes, halts and refusals |
 Trap purity: each trap case changes one thing from a clean quote, so only one rule can catch it.
 
 ## 3. Answer keys
@@ -23,6 +24,7 @@ Trap purity: each trap case changes one thing from a clean quote, so only one ru
 ## 4. The harness (evals/run)
 - One command: `npm run evals` (or `node evals/run.mjs`), no network, under 10 seconds.
 - Prints a table every run: set, passed / total, floor, baseline, status RED or GREEN, and each failing case with expected vs actual.
+- Two paths (slice 4): E1 to E4 also run with compare() going through runPipeline. The table shows a Direct and a Pipeline score and how many cases reached the pipeline; the gate fails if any case or any output differs between the paths. Floors apply to both paths and history.csv keeps the lower score.
 - Writes evals/results/latest.json and appends one line to evals/results/history.csv (date, commit, each set's score), so movement is visible over time.
 - Exit code 0 only if every set is at or above its floor; otherwise 1. Pipefail on.
 - Seen to fail first: slice 0 runs the harness against the empty engine, it must print RED and exit 1. That output is pasted into reviews/audit/slice-0.md. A harness that has only ever passed is not trusted.
@@ -36,6 +38,7 @@ Trap purity: each trap case changes one thing from a clean quote, so only one ru
 | E4 | 0 of 5 | 5 of 5 (slice 1) |
 | E5 | 0 of 6 | 6 of 6 (slice 6) |
 | E6 | 0 of 10 (slice 3) | 10 of 10 (slice 3) |
+| E7 | 0 of 8 (slice 4) | 8 of 8 (slice 4) |
 Until a set's slice lands, it prints RED with its baseline and does not fail the gate (deliberately red, published). Once it passes, its floor becomes gating. Lowering a floor needs Lakshya's written OK in the decisions log, with a reason.
 
 ## 6. Gate
