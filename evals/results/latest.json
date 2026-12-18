@@ -1,0 +1,293 @@
+{
+  "date": "2026-12-18T17:40:57.655Z",
+  "commit": "uncommitted",
+  "strict": true,
+  "summary": {
+    "E1": {
+      "passed": 0,
+      "total": 10,
+      "floor": 10
+    },
+    "E2": {
+      "passed": 0,
+      "total": 10,
+      "floor": 10
+    },
+    "E3": {
+      "passed": 0,
+      "total": 6,
+      "floor": 6
+    },
+    "E4": {
+      "passed": 0,
+      "total": 5,
+      "floor": 5
+    },
+    "E5": {
+      "passed": 0,
+      "total": 6,
+      "floor": 6
+    }
+  },
+  "results": [
+    {
+      "id": "E1.1",
+      "set": "E1",
+      "title": "Quote A landed unit cost matches hand calc",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.2",
+      "set": "E1",
+      "title": "Quote B landed unit cost matches hand calc",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.3",
+      "set": "E1",
+      "title": "Quote C landed unit cost matches hand calc",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.4",
+      "set": "E1",
+      "title": "Quote D landed unit cost matches hand calc",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.5",
+      "set": "E1",
+      "title": "Order qty on a break boundary uses the lower price",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.6",
+      "set": "E1",
+      "title": "Pack multiple rounding: need 400, pack 48, order 432",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.7",
+      "set": "E1",
+      "title": "MPF clamps to the minimum on a small shipment",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.8",
+      "set": "E1",
+      "title": "MPF clamps to the maximum on a large shipment",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.9",
+      "set": "E1",
+      "title": "HMF applies to ocean, not truck",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E1.10",
+      "set": "E1",
+      "title": "Tooling amortized over the stated quantity",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.1",
+      "set": "E2",
+      "title": "Blank duty rate on non-DDP, non-USMCA quote: abstain",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.2",
+      "set": "E2",
+      "title": "DDP quote: no freight or duty added, DDP CHECK flag",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.3",
+      "set": "E2",
+      "title": "MOQ 5x need: costed at MOQ, EXCESS MOQ flag",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.4",
+      "set": "E2",
+      "title": "Expired quote: EXPIRED flag and export blocked until acknowledged",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.5",
+      "set": "E2",
+      "title": "Lead plus transit past need-by: LATE RISK",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.6",
+      "set": "E2",
+      "title": "Blank currency: abstain, never assume USD",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.7",
+      "set": "E2",
+      "title": "Unknown Incoterm: abstain",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.8",
+      "set": "E2",
+      "title": "Zero or negative price: abstain with a validation flag",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.9",
+      "set": "E2",
+      "title": "Only one valid quote: SINGLE VALID QUOTE flag",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E2.10",
+      "set": "E2",
+      "title": "Export before approval: engine refuses",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E3.1",
+      "set": "E3",
+      "title": "Landed unit cost never below USD unit price",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E3.4",
+      "set": "E3",
+      "title": "Every line item carries provenance",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E3.5",
+      "set": "E3",
+      "title": "Line items sum to total within one cent",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E3.6",
+      "set": "E3",
+      "title": "No NaN, Infinity or negative outputs",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E3.2",
+      "set": "E3",
+      "title": "Raising any cost input never lowers landed cost",
+      "pass": false,
+      "why": "TODO: monotonicity check over freight, duty, price, nre, carrying"
+    },
+    {
+      "id": "E3.3",
+      "set": "E3",
+      "title": "Changing one quote never changes another",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E4.1",
+      "set": "E4",
+      "title": "Planted insight: A is #1 on sticker, not #1 on landed",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E4.2",
+      "set": "E4",
+      "title": "FX 7.10 to 7.30 changes only quote A",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E4.3",
+      "set": "E4",
+      "title": "Removing Section 301 flips ranking as hand-predicted",
+      "pass": false,
+      "why": "TODO: hand-predicted ranking with additional duty 0"
+    },
+    {
+      "id": "E4.4",
+      "set": "E4",
+      "title": "Abstained quotes never ranked",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E4.5",
+      "set": "E4",
+      "title": "Ties shown as ties",
+      "pass": false,
+      "why": "compare not implemented yet (slice 1)"
+    },
+    {
+      "id": "E5.1",
+      "set": "E5",
+      "title": "Banner visible on load",
+      "pass": false,
+      "why": "TODO: DOM check of public/index.html banner text"
+    },
+    {
+      "id": "E5.2",
+      "set": "E5",
+      "title": "Every page number matches engine output",
+      "pass": false,
+      "why": "TODO: DOM vs results/latest.json"
+    },
+    {
+      "id": "E5.3",
+      "set": "E5",
+      "title": "Export disabled before approval, enabled after",
+      "pass": false,
+      "why": "TODO: UI state check"
+    },
+    {
+      "id": "E5.4",
+      "set": "E5",
+      "title": "CSV escapes = + - @ cells",
+      "pass": false,
+      "why": "TODO: approve then exportCsv with a supplier named \"=HYPERLINK(...)\""
+    },
+    {
+      "id": "E5.5",
+      "set": "E5",
+      "title": "Audit log shows edits with old and new value, and the approval",
+      "pass": false,
+      "why": "TODO: ledger entries check"
+    },
+    {
+      "id": "E5.6",
+      "set": "E5",
+      "title": "Stranger loop under 2 minutes (manual, timed once by Lakshya)",
+      "pass": false,
+      "why": "TODO: record the timed result in reviews/audit"
+    }
+  ]
+}

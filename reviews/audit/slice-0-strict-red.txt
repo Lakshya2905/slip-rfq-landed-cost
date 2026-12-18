@@ -1,0 +1,56 @@
+
+> slip-rfq-landed-cost@0.0.0 evals:strict
+> node evals/run.mjs --strict
+
+
+Eval harness (strict: every set gating)
+
+Set  Name            Passed  Floor  Baseline  Gating  Status
+E1   Golden math     0/10    10     0         yes     RED
+E2   Traps           0/10    10     0         yes     RED
+E3   Properties      0/6     6      0         yes     RED
+E4   Ranking         0/5     5      0         yes     RED
+E5   UI and exits    0/6     6      0         yes     RED
+
+Failing cases (37):
+  x E1.1 Quote A landed unit cost matches hand calc TODO: hand calc for A in CASES.md, then assert to the cent
+  x E1.2 Quote B landed unit cost matches hand calc TODO: hand calc for B
+  x E1.3 Quote C landed unit cost matches hand calc TODO: hand calc for C
+  x E1.4 Quote D landed unit cost matches hand calc TODO: hand calc for D
+  x E1.5 Order qty on a break boundary uses the lower price TODO: break boundary case
+  x E1.6 Pack multiple rounding: need 400, pack 48, order 432 compare not implemented yet (slice 1)
+  x E1.7 MPF clamps to the minimum on a small shipment TODO: MPF min case
+  x E1.8 MPF clamps to the maximum on a large shipment TODO: MPF max case
+  x E1.9 HMF applies to ocean, not truck compare not implemented yet (slice 1)
+  x E1.10 Tooling amortized over the stated quantity compare not implemented yet (slice 1)
+  x E2.1 Blank duty rate on non-DDP, non-USMCA quote: abstain compare not implemented yet (slice 1)
+  x E2.2 DDP quote: no freight or duty added, DDP CHECK flag compare not implemented yet (slice 1)
+  x E2.3 MOQ 5x need: costed at MOQ, EXCESS MOQ flag compare not implemented yet (slice 1)
+  x E2.4 Expired quote: EXPIRED flag and export blocked until acknowledged compare not implemented yet (slice 1)
+  x E2.5 Lead plus transit past need-by: LATE RISK compare not implemented yet (slice 1)
+  x E2.6 Blank currency: abstain, never assume USD compare not implemented yet (slice 1)
+  x E2.7 Unknown Incoterm: abstain compare not implemented yet (slice 1)
+  x E2.8 Zero or negative price: abstain with a validation flag compare not implemented yet (slice 1)
+  x E2.9 Only one valid quote: SINGLE VALID QUOTE flag compare not implemented yet (slice 1)
+  x E2.10 Export before approval: engine refuses compare not implemented yet (slice 1)
+  x E3.1 Landed unit cost never below USD unit price compare not implemented yet (slice 1)
+  x E3.4 Every line item carries provenance compare not implemented yet (slice 1)
+  x E3.5 Line items sum to total within one cent compare not implemented yet (slice 1)
+  x E3.6 No NaN, Infinity or negative outputs compare not implemented yet (slice 1)
+  x E3.2 Raising any cost input never lowers landed cost TODO: monotonicity check over freight, duty, price, nre, carrying
+  x E3.3 Changing one quote never changes another compare not implemented yet (slice 1)
+  x E4.1 Planted insight: A is #1 on sticker, not #1 on landed compare not implemented yet (slice 1)
+  x E4.2 FX 7.10 to 7.30 changes only quote A compare not implemented yet (slice 1)
+  x E4.3 Removing Section 301 flips ranking as hand-predicted TODO: hand-predicted ranking with additional duty 0
+  x E4.4 Abstained quotes never ranked compare not implemented yet (slice 1)
+  x E4.5 Ties shown as ties compare not implemented yet (slice 1)
+  x E5.1 Banner visible on load TODO: DOM check of public/index.html banner text
+  x E5.2 Every page number matches engine output TODO: DOM vs results/latest.json
+  x E5.3 Export disabled before approval, enabled after TODO: UI state check
+  x E5.4 CSV escapes = + - @ cells TODO: approve then exportCsv with a supplier named "=HYPERLINK(...)"
+  x E5.5 Audit log shows edits with old and new value, and the approval TODO: ledger entries check
+  x E5.6 Stranger loop under 2 minutes (manual, timed once by Lakshya) TODO: record the timed result in reviews/audit
+
+Gate: FAIL (5 gating set(s) below floor)
+
+EXIT=1

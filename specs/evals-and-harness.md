@@ -1,0 +1,48 @@
+# Spec of record: Evals and harness
+
+Status: DRAFT, awaiting Lakshya's approval. Applies to every slice. Lakshya asked for evals and a harness on Dec 18 2026, so this project carries a Tier 2 style gate even while the rest stays Tier 1.
+
+## 1. Purpose
+Prove that every number on the page is right and that the tool abstains when it should, by mechanism, every run. No claim ("it works", "all green") is made before the harness has run in the same session and its output is shown.
+
+## 2. Eval sets (frozen; cases listed in evals/CASES.md)
+| Set | What it grades | Cases | Graded on |
+| --- | --- | --- | --- |
+| E1 Golden math | landed cost per quote vs a hand calculation | 4 seeded quotes plus 6 single-element checks | exact to the cent |
+| E2 Traps | the engine must flag or abstain, not guess | 10 | behavior: FLAG, ABSTAIN, BLOCK or RANK as expected |
+| E3 Properties | rules that must hold for any input | 6 | checked over 500 generated random quotes |
+| E4 Ranking | sticker rank vs landed rank on seeded and generated RFQs | 5 | exact rank order |
+| E5 UI and exits | rendered page and exports | 6 | browser check plus file inspection |
+Trap purity: each trap case changes one thing from a clean quote, so only one rule can catch it.
+
+## 3. Answer keys
+- The synthetic data generator (data/generate) knows the truth it plants and writes the answer key BEFORE it adds messiness.
+- E1 answers are worked by hand in evals/CASES.md, line by line, and reviewed by reliability-architect. The engine never computes its own answer key.
+
+## 4. The harness (evals/run)
+- One command: `npm run evals` (or `node evals/run.mjs`), no network, under 10 seconds.
+- Prints a table every run: set, passed / total, floor, baseline, status RED or GREEN, and each failing case with expected vs actual.
+- Writes evals/results/latest.json and appends one line to evals/results/history.csv (date, commit, each set's score), so movement is visible over time.
+- Exit code 0 only if every set is at or above its floor; otherwise 1. Pipefail on.
+- Seen to fail first: slice 0 runs the harness against the empty engine, it must print RED and exit 1. That output is pasted into reviews/audit/slice-0.md. A harness that has only ever passed is not trusted.
+
+## 5. Floors (rise, never lower)
+| Set | Slice 0 baseline | Floor after the slice that makes it pass |
+| --- | --- | --- |
+| E1 | 0 of 10 | 10 of 10 (slice 1) |
+| E2 | 0 of 10 | 10 of 10 (slice 2) |
+| E3 | 0 of 6 | 6 of 6 (slice 2) |
+| E4 | 0 of 5 | 5 of 5 (slice 1) |
+| E5 | 0 of 6 | 6 of 6 (slice 4) |
+Until a set's slice lands, it prints RED with its baseline and does not fail the gate (deliberately red, published). Once it passes, its floor becomes gating. Lowering a floor needs Lakshya's written OK in the decisions log, with a reason.
+
+## 6. Gate
+- Local: the builder runs the harness before every commit and pastes the summary into the slice's review file.
+- CI (GitHub Actions) runs the same command on every push; main is protected and needs the check. Deploy only from a green main.
+- Host is Vercel (decided Dec 18). Vercel's automatic git deploys are turned off; the Action runs the harness, then deploys with the Vercel CLI only on exit 0 (preview for branches, production for main). A red harness can never reach the live URL.
+- Served version check: the page footer shows the commit hash; the audit confirms it matches main after deploy.
+
+## 7. What the harness does not prove (published in LIMITS.md)
+- Real tariff, fee and freight values. Defaults are illustrative; correctness is about the math, not the rates.
+- Whether these are the cost elements the sourcing lead uses. That is asked, not tested.
+- Single rater: answer keys are written by Lakshya and reviewed by an agent, not by a customs broker.

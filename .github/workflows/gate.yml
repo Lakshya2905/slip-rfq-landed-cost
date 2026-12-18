@@ -1,0 +1,38 @@
+# Gate, then deploy. Vercel's own git deploys are off (vercel.json), so only a green harness reaches a URL.
+# Repo secrets needed: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID (from `npx vercel link`, then .vercel/project.json).
+name: gate
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Eval harness
+        shell: bash
+        run: set -o pipefail; npm run evals 2>&1 | tee evals-output.txt
+  deploy:
+    needs: evals
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Stamp served version
+        run: echo "{\"commit\":\"${GITHUB_SHA::7}\"}" > public/version.json
+      - name: Deploy (production on main, preview on other branches)
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then PROD="--prod"; else PROD=""; fi
+          npx --yes vercel@69.5.0 deploy public $PROD --yes --token "$VERCEL_TOKEN"

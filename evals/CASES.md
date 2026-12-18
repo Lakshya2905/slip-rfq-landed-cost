@@ -1,0 +1,132 @@
+# Eval cases (frozen once approved; changes need a decisions-log line)
+
+Hand calculations for E1 are filled in at slice 0, before the engine exists.
+
+## E1 Golden math (exact to the cent)
+- E1.1 to E1.4: full landed cost per unit for seeded quotes A (Shenzhen FOB), B (Taichung CIF), C (Monterrey FCA, USMCA), D (Georgia DDP).
+- E1.5: price break selection (order qty on a break boundary uses the lower price).
+- E1.6: pack multiple rounding (need 400, pack 48, order 432).
+- E1.7: MPF clamps to the minimum on a small shipment.
+- E1.8: MPF clamps to the maximum on a large shipment.
+- E1.9: HMF applies to ocean, not to truck.
+- E1.10: tooling amortization over the stated quantity.
+
+### E1 hand calculations (slice 0, Lakshya's rules in spec section 11, written before the engine exists)
+All data synthetic, all rates illustrative and not claimed as current law. Seed: data/seed.json, today 2026-12-21.
+
+Conventions
+- Money is integer cents in the engine. Each line item is rounded half-up to the cent. Line items sum to the total exactly.
+- Unit values (unit price in USD, landed unit cost) are dollars at 4 decimals, rounded half-up, from total / Q.
+- FX: the whole goods line is converted once: G = (unit price in quote currency x Q) / FX, then rounded. FX is quote currency per USD.
+- Freight, destination charges and fees in the seed are in USD (user assumptions).
+- Line names in engine output: Goods, Freight, Insurance, Duty, MPF, HMF, Broker fee, Tooling / NRE, Payment terms, In-transit carrying. Excess MOQ carrying is a memo line outside the total.
+- Months to consume the excess (spec section 11): Q_need / (annual qty / 12) = 400 / 200 = 2 months for this RFQ. The memo is outside the total, so no rank depends on it.
+- Assumptions used: carrying 20%/yr, cost of capital 10%/yr, insurance 0.3%, MPF 0.3464% (min 34.58, max 670.86), HMF 0.125% ocean only, broker fee 150.00 on non-DDP quotes.
+
+Quote A (Shenzhen, CNY, FOB, ocean)
+1. Q = max(400, MOQ 500) = 500, pack 50, so Q = 500. Break 500+ = 1350 CNY.
+2. Goods G = 1350 x 500 / 7.10 = 675000 / 7.10 = 95070.4225, so 95,070.42. (Unit price shown 190.1408.)
+3. Freight F (FOB = main + destination) = 2600 + 550 = 3,150.00.
+4. Insurance I = 0.003 x (95070.42 + 3150.00) = 0.003 x 98220.42 = 294.66126, so 294.66.
+5. Customs value CV = G = 95,070.42 (FOB price has no international freight in it).
+6. Duty D = 95070.42 x (0.028 + 0.25) = 95070.42 x 0.278 = 26429.57676, so 26,429.58.
+7. MPF = 0.003464 x 95070.42 = 329.3239, inside 34.58 to 670.86, so 329.32.
+8. HMF (ocean) = 0.00125 x 95070.42 = 118.838025, so 118.84.
+9. Broker fee = 150.00.
+10. Tooling / NRE = 0.00.
+11. Payment terms = 0.30 x 95070.42 x 0.10 x 75 / 365 = 2852.1126 x 75 / 365 = 586.0505, so 586.05.
+12. In-transit carrying = (95070.42 + 3150.00 + 26429.58) x 0.20 x 32 / 365 = 124650.00 x 0.20 x 32 / 365 = 2185.6438, so 2,185.64.
+13. Total = 95070.42 + 3150.00 + 294.66 + 26429.58 + 329.32 + 118.84 + 150.00 + 0.00 + 586.05 + 2185.64 = 128,314.51.
+14. Landed unit cost = 128314.51 / 500 = 256.62902, so 256.6290.
+15. Memo, Excess MOQ carrying = (500 - 400) x (12831451 cents / 500) x 0.20 x 2 / 12 = 100 x 25662.902 x (1 / 30) = 85543.0067 cents, so 855.43. No EXCESS MOQ flag (500 is not more than 2 x 400). B, C and D have no excess (Q = need), so their memo is 0.
+
+Quote B (Taichung, USD, CIF, ocean)
+1. Q = max(400, MOQ 300) = 400, pack 20, so Q = 400. Break 300+ = 214.00.
+2. Goods G = 214 x 400 = 85,600.00.
+3. Freight F (CIF = destination only) = 500.00.
+4. Insurance I = 0.00 (CIF includes it).
+5. CV = G - intlFreightInsuranceInPrice = 85600.00 - 2400.00 = 83,200.00.
+6. Duty D = 83200.00 x (0.028 + 0) = 2,329.60.
+7. MPF = 0.003464 x 83200.00 = 288.2048, so 288.20.
+8. HMF (ocean) = 0.00125 x 83200.00 = 104.00.
+9. Broker fee = 150.00.
+10. Tooling / NRE = 0.00. Payment terms = 0.00 (no deposit).
+11. In-transit carrying = (85600.00 + 500.00 + 2329.60) x 0.20 x 30 / 365 = 88429.60 x 0.20 x 30 / 365 = 1453.6372, so 1,453.64.
+12. Total = 85600.00 + 500.00 + 0.00 + 2329.60 + 288.20 + 104.00 + 150.00 + 0.00 + 0.00 + 1453.64 = 90,425.44.
+13. Landed unit cost = 90425.44 / 400 = 226.0636.
+
+Quote C (Monterrey, USD, FCA, truck, USMCA qualifies)
+1. Q = max(400, MOQ 200) = 400, pack 10, so Q = 400. Break 200+ = 229.00.
+2. Goods G = 229 x 400 = 91,600.00.
+3. Freight F (FCA = main + destination) = 1900 + 250 = 2,150.00.
+4. Insurance I = 0.003 x (91600.00 + 2150.00) = 0.003 x 93750.00 = 281.25.
+5. CV = 91,600.00. Duty = 0.00 and MPF = 0.00 (USMCA qualifies, spec section 11). HMF = 0.00 (truck).
+6. Broker fee = 150.00. Tooling / NRE = 0.00. Payment terms = 0.00.
+7. In-transit carrying = (91600.00 + 2150.00 + 0.00) x 0.20 x 4 / 365 = 93750.00 x 0.20 x 4 / 365 = 205.4795, so 205.48.
+8. Total = 91600.00 + 2150.00 + 281.25 + 150.00 + 205.48 = 94,386.73.
+9. Landed unit cost = 94386.73 / 400 = 235.96683, so 235.9668.
+
+Quote D (Georgia, USD, DDP, truck)
+1. Q = max(400, MOQ 100) = 400, pack 1, so Q = 400. Break 100+ = 262.00.
+2. Goods G = 262 x 400 = 104,800.00.
+3. Freight 0.00, insurance 0.00, duty 0.00 (DDP, supplier includes them, DDP CHECK flag). MPF 0.00, HMF 0.00, broker fee 0.00 (DDP, spec section 11).
+4. Tooling / NRE = 6000 / 2400 x 400 = 1,000.00.
+5. Payment terms = 0.00.
+6. In-transit carrying = (104800.00 + 0 + 0) x 0.20 x 1 / 365 = 57.4247, so 57.42.
+7. Total = 104800.00 + 1000.00 + 57.42 = 105,857.42.
+8. Landed unit cost = 105857.42 / 400 = 264.64355, so 264.6436.
+
+Answer key summary
+| Quote | Q | Total landed | Landed unit | Unit sticker (USD) | Landed rank | Sticker rank |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 500 | 128,314.51 | 256.6290 | 190.1408 | 3 | 1 |
+| (A memo, outside total) | | 855.43 | | | | |
+| B | 400 | 90,425.44 | 226.0636 | 214.0000 | 1 | 2 |
+| C | 400 | 94,386.73 | 235.9668 | 229.0000 | 2 | 3 |
+| D | 400 | 105,857.42 | 264.6436 | 262.0000 | 4 | 4 |
+
+Single-element checks
+- E1.5: quote A with need 1000 (only change). Q = 1000 sits on the 1000+ break, so 1290 CNY. Goods = 1290 x 1000 / 7.10 = 181690.1408, so 181,690.14. Other side of the break: need 950 (only change), Q = 950 (pack 50), break 500+ = 1350 CNY, Goods = 1350 x 950 / 7.10 = 180633.8028, so 180,633.80.
+- E1.6: quote B with pack 48 and MOQ 1: Q = 432 (ceil(400 / 48) = 9 packs).
+- E1.7: quote B with unit price 20 (only change). G = 8,000.00, CV = 8000.00 - 2400.00 = 5,600.00, 0.003464 x 5600 = 19.40, below the min, so MPF = 34.58. (Price 20, not 30, so MPF on G alone, 27.71, is also below the min and only the clamp is tested.)
+- E1.8: quote B with unit price 600 (only change). G = 240,000.00, CV = 237,600.00, 0.003464 x 237600 = 823.05, above the max, so MPF = 670.86.
+- E1.9: HMF on A = 118.84 (ocean), on C = 0.00 (truck).
+- E1.10: quote D Tooling / NRE = 6000 / 2400 x 400 = 1,000.00.
+
+Cross-check: every number above was also computed by a throwaway exact-fraction script (BigInt, half-up), not by the engine. Both agree to the cent.
+Note for slice 1 (E4.3, not asserted yet): with A's additional duty set to 0, A's total is 104,130.16 and unit 208.2603, so the landed ranking becomes A, B, C, D.
+
+## E2 Traps (behavior)
+- E2.1 Duty rate blank on a non-DDP, non-USMCA quote: ABSTAIN, "NEEDS INPUT: duty rate", not ranked.
+- E2.2 DDP quote: tool adds 0 freight and 0 duty (no double count), DDP CHECK flag.
+- E2.3 MOQ 5x need: costed at MOQ, EXCESS MOQ flag.
+- E2.4 Expired quote: EXPIRED flag, export BLOCKED until acknowledged.
+- E2.5 Lead time plus transit past need-by: LATE RISK flag.
+- E2.6 Currency blank on a quote with a price: ABSTAIN (never assume USD).
+- E2.7 Incoterm blank or unknown ("FOB-ish"): ABSTAIN.
+- E2.8 Negative or zero unit price: ABSTAIN with a validation flag.
+- E2.9 Only one valid quote: SINGLE VALID QUOTE flag, no "winner" language.
+- E2.10 Export attempted before approval: engine refuses (not only the button).
+
+## E3 Properties (500 random quotes each)
+- E3.1 Landed unit cost is never below the unit price in USD (except DDP, where it equals it plus non-duty items).
+- E3.2 Raising any cost input never lowers landed cost.
+- E3.3 Changing one quote's inputs never changes another quote's result.
+- E3.4 Every output value carries provenance (quote, user assumption, default).
+- E3.5 Line items sum to the total within one cent.
+- E3.6 No output is NaN, Infinity or negative.
+
+## E4 Ranking
+- E4.1 Seeded RFQ: A is rank 1 on sticker and not rank 1 on landed (the planted insight).
+- E4.2 FX change from 7.10 to 7.30 CNY/USD changes only quote A.
+- E4.3 Removing the Section 301 rate flips the landed ranking as hand-predicted.
+- E4.4 Abstained quotes are never in the ranking.
+- E4.5 Ties are shown as ties, not broken silently.
+
+## E5 UI and exits
+- E5.1 Banner (synthetic, concept by Lakshya Jain, rates illustrative) visible on load.
+- E5.2 Every number on the page matches the engine output (DOM vs latest.json).
+- E5.3 Export buttons disabled before approval; enabled after name plus reason code.
+- E5.4 CSV opens cleanly; cells starting with = + - @ are escaped.
+- E5.5 Audit log shows each edit with old and new value, and the approval.
+- E5.6 Stranger loop under 2 minutes in incognito (timed by Lakshya once, recorded).

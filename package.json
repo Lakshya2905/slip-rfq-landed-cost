@@ -1,0 +1,13 @@
+{
+  "name": "slip-rfq-landed-cost",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Concept prototype by Lakshya Jain: compare RFQ supplier quotes on full landed cost. Synthetic data.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "evals": "node evals/run.mjs",
+    "evals:strict": "node evals/run.mjs --strict",
+    "dev": "node scripts/serve.mjs"
+  }
+}

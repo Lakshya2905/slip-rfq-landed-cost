@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RFQ Landed Cost Comparator (concept)</title>
+</head>
+<body>
+  <div role="note" id="banner">Concept prototype by Lakshya Jain. Synthetic data. Not built by or for Slip Robotics. Rates illustrative, verify with your customs broker.</div>
+  <main>
+    <h1>RFQ Landed Cost Comparator</h1>
+    <p>Placeholder. Slice 5 builds the review surface in Slip's look, using design tokens captured by tools-researcher.</p>
+  </main>
+  <footer id="version">version: loading</footer>
+  <script type="module">
+    fetch('/version.json').then(r => r.ok ? r.json() : null).then(v => {
+      document.getElementById('version').textContent = 'version: ' + (v?.commit ?? 'local');
+    }).catch(() => {});
+  </script>
+</body>
+</html>
