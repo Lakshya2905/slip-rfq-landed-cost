@@ -1,0 +1,109 @@
+{
+  "_note": "Synthetic. Computed by evals/exact.mjs before messiness. Integer cents; unitLanded in dollars.",
+  "seeded": {
+    "A": {
+      "orderQty": 500,
+      "totalLanded": 12831451,
+      "unitLanded": 256.629,
+      "memo": 85543,
+      "lines": {
+        "Goods": 9507042,
+        "Freight": 315000,
+        "Insurance": 29466,
+        "Duty": 2642958,
+        "MPF": 32932,
+        "HMF": 11884,
+        "Broker fee": 15000,
+        "Tooling / NRE": 0,
+        "Payment terms": 58605,
+        "In-transit carrying": 218564
+      }
+    },
+    "B": {
+      "orderQty": 400,
+      "totalLanded": 9042544,
+      "unitLanded": 226.0636,
+      "memo": 0,
+      "lines": {
+        "Goods": 8560000,
+        "Freight": 50000,
+        "Insurance": 0,
+        "Duty": 232960,
+        "MPF": 28820,
+        "HMF": 10400,
+        "Broker fee": 15000,
+        "Tooling / NRE": 0,
+        "Payment terms": 0,
+        "In-transit carrying": 145364
+      }
+    },
+    "C": {
+      "orderQty": 400,
+      "totalLanded": 9438673,
+      "unitLanded": 235.9668,
+      "memo": 0,
+      "lines": {
+        "Goods": 9160000,
+        "Freight": 215000,
+        "Insurance": 28125,
+        "Duty": 0,
+        "MPF": 0,
+        "HMF": 0,
+        "Broker fee": 15000,
+        "Tooling / NRE": 0,
+        "Payment terms": 0,
+        "In-transit carrying": 20548
+      }
+    },
+    "D": {
+      "orderQty": 400,
+      "totalLanded": 10585742,
+      "unitLanded": 264.6436,
+      "memo": 0,
+      "lines": {
+        "Goods": 10480000,
+        "Freight": 0,
+        "Insurance": 0,
+        "Duty": 0,
+        "MPF": 0,
+        "HMF": 0,
+        "Broker fee": 0,
+        "Tooling / NRE": 100000,
+        "Payment terms": 0,
+        "In-transit carrying": 5742
+      }
+    }
+  },
+  "landedOrder": [
+    "B",
+    "C",
+    "A",
+    "D"
+  ],
+  "messy": [
+    {
+      "from": "A",
+      "change": "dutyRate removed",
+      "expect": "abstain",
+      "needs": [
+        "dutyRate"
+      ]
+    },
+    {
+      "from": "B",
+      "change": "currency removed",
+      "expect": "abstain",
+      "needs": [
+        "currency"
+      ]
+    },
+    {
+      "from": "B",
+      "change": "CIF deduction removed",
+      "expect": "abstain",
+      "needs": [
+        "intlFreightInsuranceInPrice"
+      ]
+    }
+  ]
+}

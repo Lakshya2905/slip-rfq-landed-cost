@@ -1,7 +1,9 @@
 // Frozen eval cases (evals/CASES.md). Each case: { id, set, title, run(engine, seed) } where run throws on failure.
 // TODO cases fail on purpose until their answer key or check is written. They are RED, never skipped.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { randomQuotes } from './gen.mjs';
+import { exactLanded } from './exact.mjs';
 
 const todo = (what) => () => { throw new Error(`TODO: ${what}`); };
 const clone = (x) => structuredClone(x);
@@ -12,8 +14,10 @@ const flagsOf = (cmp, id) => cmp.flags[id] ?? [];
 // A line that does not apply may be absent or 0. Prefix match lets Duty be one line or split (MFN, additional).
 const amt = (res, name) => res.lines.filter((l) => l.name.startsWith(name)).reduce((a, l) => a + l.amount, 0);
 // Golden answer keys: hand calculations in evals/CASES.md, checked by reliability-architect (reviews/reliability/slice-0.md).
-const golden = (id, k) => (e, s) => {
-  const r = e.compare(s.rfq, s.quotes, s.assumptions); const x = r.results[id];
+// build(s) returns the quotes to compare; default is the four seeded quotes.
+const golden = (id, k, build = (s) => s.quotes) => (e, s) => {
+  const r = e.compare(s.rfq, build(s), s.assumptions); const x = r.results[id];
+  assert.ok(x, `${id} abstained: ${JSON.stringify(r.abstained)}`);
   assert.equal(x.orderQty, k.qty, 'orderQty');
   for (const [name, cents] of Object.entries(k.lines)) assert.equal(amt(x, name), cents, name);
   assert.equal(x.totalLanded, k.total, 'totalLanded');
@@ -21,6 +25,7 @@ const golden = (id, k) => (e, s) => {
   assert.equal(r.ranked.find((q) => q.id === id).unitSticker, k.sticker, 'unitSticker');
   assert.equal((x.memo ?? []).filter((l) => l.name === 'Excess MOQ carrying').reduce((a, l) => a + l.amount, 0), k.memo ?? 0, 'Excess MOQ carrying memo');
 };
+const variant = (id, change) => (s) => { const q = quote(s, id); change(q); return [q]; };
 const LINES = (g, f, i, d, mpf, hmf, b, nre, pay, carry) => ({ Goods: g, Freight: f, Insurance: i, Duty: d, MPF: mpf, HMF: hmf, 'Broker fee': b, 'Tooling / NRE': nre, 'Payment terms': pay, 'In-transit carrying': carry });
 // A refusal must be a real refusal, not a stub that is not built yet (otherwise an unbuilt function passes a trap).
 const refuses = (fn) => assert.throws(fn, (err) => err.name !== 'NotImplemented');
@@ -54,6 +59,27 @@ export const cases = [
   { id: 'E1.10', set: 'E1', title: 'Tooling amortized over the stated quantity', run: (e, s) => {
       const r = e.compare(s.rfq, [quote(s, 'D')], s.assumptions);
       assert.equal(r.results.D.orderQty, 400); assert.equal(amt(r.results.D, 'Tooling / NRE'), 100000); } },
+  // E1.11 to E1.15 added at slice 1 (Lakshya, 2026-12-18). Hand calcs in evals/CASES.md.
+  { id: 'E1.11', set: 'E1', title: 'EXW quote: origin, main and destination freight', run: golden('A', { qty: 500,
+      lines: LINES(9507042, 355000, 29586, 2642958, 32932, 11884, 15000, 0, 58605, 219266), total: 12872273, unit: 257.4455, sticker: 190.1408, memo: 85815 },
+      variant('A', (q) => { q.incoterm = 'EXW'; q.freight = { origin: 400, main: 2600, destination: 550 }; })) },
+  { id: 'E1.12', set: 'E1', title: 'CIP quote: no insurance, customs value deducts freight in the price', run: golden('B', { qty: 400,
+      lines: LINES(8560000, 65000, 0, 293300, 29028, 10475, 15000, 0, 0, 146602), total: 9119405, unit: 227.9851, sticker: 214 },
+      variant('B', (q) => { q.incoterm = 'CIP'; q.freight = { destination: 650 }; q.intlFreightInsuranceInPrice = 1800; q.dutyRate = { mfn: 0.035, additional: 0 }; })) },
+  { id: 'E1.13', set: 'E1', title: 'DAP quote with tooling: no freight or insurance, tooling in customs value', run: golden('B', { qty: 400,
+      lines: LINES(8960000, 0, 0, 1116160, 30206, 10900, 15000, 50000, 0, 165636), total: 10347902, unit: 258.6976, sticker: 224 },
+      variant('B', (q) => { q.incoterm = 'DAP'; q.priceBreaks = [{ minQty: 300, unitPrice: 224 }]; delete q.freight; q.intlFreightInsuranceInPrice = 2900;
+        q.dutyRate = { mfn: 0.028, additional: 0.10 }; q.nre = 3000; q.nreAmortizationQty = 2400; })) },
+  { id: 'E1.14', set: 'E1', title: 'Air quote: no HMF, short transit', run: golden('A', { qty: 500,
+      lines: LINES(9507042, 1010000, 31551, 2642958, 32932, 0, 15000, 0, 58605, 36055), total: 13334143, unit: 266.6829, sticker: 190.1408, memo: 88894 },
+      variant('A', (q) => { q.incoterm = 'FCA'; q.mode = 'air'; q.freight = { main: 9800, destination: 300 }; q.transitDays = 5; })) },
+  { id: 'E1.15', set: 'E1', title: 'Every line shows its formula; quote A duty formula matches the hand calc', run: (e, s) => {
+      const r = e.compare(s.rfq, s.quotes, s.assumptions);
+      for (const id of ['A', 'B', 'C', 'D']) {
+        assert.equal(r.results[id].lines.length, 10, `${id} has 10 lines`);
+        for (const l of r.results[id].lines) assert.ok(typeof l.formula === 'string' && l.formula.length > 0, `${id} ${l.name} formula`);
+      }
+      assert.equal(r.results.A.lines.find((l) => l.name === 'Duty').formula, '95,070.42 x (2.8% + 25%)'); } },
 
   // E2 Traps: behavior graded. Each changes one thing from a clean quote (trap purity).
   { id: 'E2.1', set: 'E2', title: 'Blank duty rate on non-DDP, non-USMCA quote: abstain', run: (e, s) => {
@@ -100,12 +126,26 @@ export const cases = [
     ['E3.6', 'No NaN, Infinity or negative outputs', (e, s, r) => r.lines.forEach((l) => assert.ok(Number.isFinite(l.amount) && l.amount >= 0, l.name))],
   ].filter(([, , f]) => f).map(([id, title, check]) => ({ id, set: 'E3', title, run: (e, s) => {
       const qs = randomQuotes(500); const cmp = e.compare(s.rfq, qs, s.assumptions);
-      for (const q of qs) { const r = cmp.results[q.id]; if (!r) continue; check(e, s, { ...r, unitSticker: cmp.ranked.find((x) => x.id === q.id)?.unitSticker ?? 0 }, q); } } })),
+      for (const q of qs) { const r = cmp.results[q.id]; assert.ok(r, `${q.id} is complete but abstained`); check(e, s, { ...r, unitSticker: cmp.ranked.find((x) => x.id === q.id)?.unitSticker ?? 0 }, q); } } })),
   { id: 'E3.2', set: 'E3', title: 'Raising any cost input never lowers landed cost', run: todo('monotonicity check over freight, duty, price, nre, carrying') },
   { id: 'E3.3', set: 'E3', title: 'Changing one quote never changes another', run: (e, s) => {
       const qs = randomQuotes(50); const a = e.compare(s.rfq, qs, s.assumptions);
       const qs2 = structuredClone(qs); qs2[0].priceBreaks[0].unitPrice *= 2; const b = e.compare(s.rfq, qs2, s.assumptions);
       for (const q of qs.slice(1)) if (a.results[q.id]) assert.equal(a.results[q.id].totalLanded, b.results[q.id].totalLanded); } },
+
+  { id: 'E3.7', set: 'E3', title: 'Engine matches an independent exact calculator to the cent on 200 generated quotes', run: (e, s) => {
+      const src = readFileSync(new URL('./exact.mjs', import.meta.url), 'utf8');
+      assert.ok(!/from\s+['"][^'"]*src\//.test(src), 'evals/exact.mjs must not import src/');
+      const qs = randomQuotes(200, 7); const cmp = e.compare(s.rfq, qs, s.assumptions);
+      for (const q of qs) {
+        const r = cmp.results[q.id]; assert.ok(r, `${q.id} must rank but abstained`);
+        const x = exactLanded(s.rfq, q, s.assumptions);
+        assert.equal(r.orderQty, x.orderQty, `${q.id} orderQty`);
+        for (const [name, cents] of Object.entries(x.lines)) assert.equal(amt(r, name), Number(cents), `${q.id} ${name}`);
+        assert.equal(r.totalLanded, Number(x.total), `${q.id} total`);
+        assert.equal(r.unitLanded, Number(x.unitTenThousandths) / 10000, `${q.id} unit`);
+        assert.equal(r.memo[0]?.amount ?? 0, x.memo === null ? null : Number(x.memo), `${q.id} memo`);
+      } } },
 
   // E4 Ranking.
   { id: 'E4.1', set: 'E4', title: 'Planted insight: A is #1 on sticker, not #1 on landed', run: (e, s) => {
@@ -116,7 +156,11 @@ export const cases = [
       const b = e.compare(s.rfq, s.quotes, as2);
       assert.notEqual(a.results.A.totalLanded, b.results.A.totalLanded);
       for (const id of ['B', 'C', 'D']) assert.equal(a.results[id].totalLanded, b.results[id].totalLanded); } },
-  { id: 'E4.3', set: 'E4', title: 'Removing Section 301 flips ranking as hand-predicted', run: todo('hand-predicted ranking with additional duty 0') },
+  { id: 'E4.3', set: 'E4', title: 'Removing Section 301 flips ranking as hand-predicted', run: (e, s) => {
+      const qs = clone(s.quotes); qs.find((q) => q.id === 'A').dutyRate.additional = 0; // set to 0, not deleted (a deleted field abstains)
+      const r = e.compare(s.rfq, qs, s.assumptions);
+      assert.equal(r.results.A.totalLanded, 10413016); assert.equal(r.results.A.unitLanded, 208.2603);
+      assert.deepEqual(r.ranked.map((x) => x.id), ['A', 'B', 'C', 'D']); } },
   { id: 'E4.4', set: 'E4', title: 'Abstained quotes never ranked', run: (e, s) => {
       const r = e.compare(s.rfq, [...s.quotes.slice(1), without(quote(s, 'A'), 'currency')], s.assumptions);
       for (const a of r.abstained) assert.ok(!r.ranked.some((x) => x.id === a.id)); } },

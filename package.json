@@ -6,8 +6,9 @@
   "description": "Concept prototype by Lakshya Jain: compare RFQ supplier quotes on full landed cost. Synthetic data.",
   "engines": { "node": ">=20" },
   "scripts": {
-    "evals": "node evals/run.mjs",
-    "evals:strict": "node evals/run.mjs --strict",
+    "evals": "node data/generate.mjs --check && node evals/run.mjs",
+    "evals:strict": "node data/generate.mjs --check && node evals/run.mjs --strict",
+    "generate": "node data/generate.mjs",
     "dev": "node scripts/serve.mjs"
   }
 }
