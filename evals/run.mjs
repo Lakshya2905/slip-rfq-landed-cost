@@ -3,12 +3,28 @@
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import * as engine from '../src/engine/index.mjs';
-import { cases } from './cases.mjs';
+import { cases, E1_KEY } from './cases.mjs';
+import { selfTest } from './exact.mjs';
 
 const strict = process.argv.includes('--strict');
 const root = new URL('..', import.meta.url);
 const seed = JSON.parse(readFileSync(new URL('data/seed.json', root)));
 const floors = JSON.parse(readFileSync(new URL('evals/floors.json', root)));
+// The decision date comes from the seed, never the clock (spec section 11). Cases read it as rfq.today.
+seed.rfq.today = seed.today;
+
+// Harness self-checks (audit slice-1 N1, N2). A failure here fails the gate.
+const harnessChecks = [];
+const check = (name, fn) => { try { fn(); harnessChecks.push([name, null]); } catch (err) { harnessChecks.push([name, String(err.message ?? err).split('\n')[0]]); } };
+check('evals/exact.mjs selfTest against the E1 hand calcs', () => selfTest(structuredClone(seed)));
+check('data/answer-key.json matches the E1 literals in evals/cases.mjs', () => {
+  const key = JSON.parse(readFileSync(new URL('data/answer-key.json', root))).seeded;
+  for (const [id, k] of Object.entries(E1_KEY)) {
+    const x = key[id];
+    if (!x || x.orderQty !== k.qty || x.totalLanded !== k.total || x.unitLanded !== k.unit || (x.memo ?? 0) !== (k.memo ?? 0)) throw new Error(`answer key differs for ${id}`);
+    for (const [line, cents] of Object.entries(k.lines)) if (x.lines[line] !== cents) throw new Error(`answer key differs for ${id} ${line}`);
+  }
+});
 
 const results = cases.map((c) => {
   try { c.run(engine, structuredClone(seed)); return { ...c, pass: true }; }
@@ -19,6 +35,9 @@ const RED = '\x1b[31m', GREEN = '\x1b[32m', DIM = '\x1b[2m', OFF = '\x1b[0m';
 let gateFails = 0;
 const summary = {};
 console.log(`\nEval harness ${strict ? '(strict: every set gating)' : ''}\n`);
+console.log(`Decision date: ${seed.rfq.today} (from data/seed.json)`);
+for (const [name, why] of harnessChecks) { if (why) gateFails++; console.log(`Harness check: ${why ? RED + 'FAIL' : GREEN + 'ok'}${OFF} ${name}${why ? ` ${DIM}${why}${OFF}` : ''}`); }
+console.log('');
 console.log('Set  Name            Passed  Floor  Baseline  Gating  Status');
 for (const [set, f] of Object.entries(floors).filter(([k]) => !k.startsWith('_'))) {
   const rs = results.filter((r) => r.set === set); const passed = rs.filter((r) => r.pass).length;

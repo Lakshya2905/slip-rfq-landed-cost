@@ -50,36 +50,38 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Accepted exception to security finding H1 (Lakshya): public files keep "the sourcing lead" and the planned-send tracking. Reason: the repo and spec name the company throughout, so hiding the company is not possible; no personal name, quote or date of contact is public.
 - 2026-12-18: Slice 1 checkpoint answers (Lakshya): Q1 to Q4 option (a), Q5 keep G + F + D. All reversible defaults accepted. Ideas 1 to 3 to be built in slice 1: new cases E1.11 to E1.15 and E3.7 (E1 floor rises 10 to 15, E3 floor 6 to 7). All recorded in spec section 11 and evals/CASES.md.
 - 2026-12-18: Slice 1 reliability blocks resolved (Lakshya, "Take both"): B1 intlFreightInsuranceInPrice and nre are in quote currency, converted once with the goods FX; B3 every line carries an inputs list with per-value provenance. B2 (missing memos for E1.11, E1.14) fixed by the builder: 858.15 and 888.94. E1.14 is FCA, not FOB. Recorded in spec section 11.
+- 2026-12-18: Slice 2 checkpoint answers (Lakshya, "1a 2a 3a 4a 5 yes, ideas 1 2 3"): flags as string lists plus flagNotes, engine never reads the clock (rfq.today), refusal-only approve and export, provenance cleanup with E3.4 tightened, stale evals spec lines fixed, new cases E2.11 to E2.15 and E3.8 (E2 floor 10 to 15, E3 floor 7 to 8). Recorded in spec section 11 and evals/CASES.md.
+- 2026-12-18: Slice 2 reliability blocks (Lakshya, "B1a B2 yes B3 yes"): unknown freight key abstains; strict named Refusal checks in E2.4 and E2.10 (stricter case code); whole-day lead time, real calendar dates, bad decision date gives DATE CHECKS SKIPPED. Recorded in spec section 11.
+- 2026-12-18: Slice 2 closed after audit re-check PASS. E2 floor 15 and E3 floor 8, both gating (floors rise only).
 - 2026-12-18: Slice 1 audit F1 deviations approved (Lakshya, "ok"): whole-number quantity and day fields with a 1,000,000,000 upper limit; generator checks seed.json instead of rewriting it. Recorded in spec section 11.
 - 2026-12-18: Resume PDF in the repo root (Lakshya, "Don't add resume"): never committed, .gitignore not changed. Accepted exception to security slice-1 HIGH-1. Commits stage files by name and the staged list is checked for any .pdf before each commit.
 - 2026-12-18: An internal product term from the call and two call quotes reached the first public commit. History rewritten (Lakshya, "Yes, rewrite"): main moved from e1c890b to 9d2c838 the same day. The old commit is unreferenced but stays fetchable by its SHA on GitHub until GitHub purges it; only GitHub Support can force that.
 
-## Current state (2026-12-18, slice 1 done: activity-auditor PASS on re-audit)
+## Current state (2026-12-18, slice 2 done: activity-auditor PASS on re-check)
 | Piece | Built | Green |
 | --- | --- | --- |
 | PROJECT_MEMORY.md | yes | n/a |
 | CLAUDE.md standards | yes | n/a |
-| Spec v1 | draft; slice 0 and slice 1 rules approved and recorded in section 11 | n/a |
+| Spec v1 | draft; slice 0, 1 and 2 rules approved and recorded in section 11 | n/a |
 | Feature file | draft | awaiting Lakshya |
 | Agents (6) | yes | all six run at slice 0 (reviews/) |
-| Evals spec + 43 cases | E1.1 to E1.15 hand calcs written and checked; E3.7 added (evals/CASES.md) | evals spec has stale lines (Tier 1 wording, E5 slice 4 vs 6), awaiting Lakshya's OK to fix |
+| Evals spec + 50 cases | E1.1 to E1.15 hand calcs; E2.11 to E2.15, E3.7, E3.8 added (evals/CASES.md) | stale lines fixed at slice 2 |
 | Starter scaffold (engine stubs, seed data, CI to Vercel) | yes; seed has MPF FY2027 and intlFreightInsuranceInPrice | n/a |
-| Harness (evals/run.mjs, 43 cases as code) | yes; runs data/generate.mjs --check first | E1 15/15 and E4 5/5 GREEN and gating; E3 6/7 (E3.2 TODO, floor 7, not gating until slice 2); E2 and E5 RED (reviews/audit/slice-1-evals.txt) |
+| Harness (evals/run.mjs, 50 cases as code) | yes; runs data/generate.mjs --check, prints the decision date, self-checks exact.mjs and the answer key | E1 15/15, E2 15/15, E3 8/8, E4 5/5 GREEN and gating; E5 0/6 RED until slices 5 and 6 (reviews/audit/slice-2-evals.txt) |
 | Research: existing tools, skills and libraries | yes (research/) | n/a; Slip design tokens NOT captured, needed before slice 5 |
 | Repo | public, Lakshya2905/slip-rfq-landed-cost, main protected (evals required, admins enforced, no force push) | evals check green on main |
-| Engine + asserted examples | yes; integer-cent math, 10 lines with formula and per-input provenance, presence-only validation, exact ranking; data/generate.mjs and data/answer-key.json; evals/exact.mjs independent calculator | E1, E4 green; E3.7 matches exact calculator on 200 quotes |
+| Engine + asserted examples | yes; integer-cent math, 10 lines with formula and per-input provenance, full validation with allow-lists and real dates, separate flags step (never changes numbers), no clock reads, branded frozen output, refusal-only approve and export; evals/exact.mjs independent calculator | E1 to E4 green |
 | Page / UI | no | no |
 | Demo-live deploy | no; Vercel not linked, deploy job fails until secrets are set | no |
 | Sent to the sourcing lead | no | no |
 
 ## Open questions (awaiting Lakshya)
-- OK to fix the stale lines in specs/evals-and-harness.md (Tier 1 wording, E5 lands at slice 6)?
 - Vercel: run `npx vercel link` and add VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID repo secrets (his logins).
 - Design tokens: paste DevTools getComputedStyle output, or allow a read-only curl of the public stylesheet (before slice 5).
 
 ## Next steps
-1. Slice 2 (validation flags, E2 and E3 floors): build-interviewer checkpoint first. Carry in: E3.2 monotonicity case, currency and freight key allow-lists (security slice-1 LOW-1), the "verify with broker" provenance label, audit notes N1 to N6 (reviews/audit/slice-1.md), CIF customs value below 0 case.
-2. Slice 5 UI must render every engine string with textContent (security slice-1 LOW-1).
+1. Slice 3 per docs/ROADMAP.md: build-interviewer checkpoint first. Open idea for Lakshya: E2.12 USMCA half (checkpoint slice-2).
+2. Slice 5 UI must render every engine string with textContent and wrap compare() in try/catch (security slice-1 LOW-1, slice-2 LOW-1, LOW-3). Slice 6: reject sparse acknowledgedFlags, escape CSV cells (slice-2 LOW-2, LOW-3).
 3. Security headers and CSP (M3) land at slice 7, and before slice 5 ships editable fields.
 3. Build slices 1 to 7 with activity-auditor PASS on each, deploy, verify as a stranger, draft the note to the sourcing lead for Lakshya's OK.
 

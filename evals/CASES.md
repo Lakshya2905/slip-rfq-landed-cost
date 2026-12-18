@@ -148,21 +148,27 @@ Cross-check: E1.11 to E1.14 were computed by a throwaway exact-fraction script (
 - E2.1 Duty rate blank on a non-DDP, non-USMCA quote: ABSTAIN, "NEEDS INPUT: duty rate", not ranked.
 - E2.2 DDP quote: tool adds 0 freight and 0 duty (no double count), DDP CHECK flag.
 - E2.3 MOQ 5x need: costed at MOQ, EXCESS MOQ flag.
-- E2.4 Expired quote: EXPIRED flag, export BLOCKED until acknowledged.
+- E2.4 Expired quote: EXPIRED flag, export BLOCKED until acknowledged. (Stricter at slice 2, Lakshya B2: the refusal is a named Refusal with code UNACKNOWLEDGED_FLAG, and the same decision with EXPIRED acknowledged is not refused.)
 - E2.5 Lead time plus transit past need-by: LATE RISK flag.
 - E2.6 Currency blank on a quote with a price: ABSTAIN (never assume USD).
 - E2.7 Incoterm blank or unknown ("FOB-ish"): ABSTAIN.
 - E2.8 Negative or zero unit price: ABSTAIN with a validation flag.
 - E2.9 Only one valid quote: SINGLE VALID QUOTE flag, no "winner" language.
-- E2.10 Export attempted before approval: engine refuses (not only the button).
+- E2.10 Export attempted before approval: engine refuses (not only the button). (Stricter at slice 2: named Refusal NOT_APPROVED, and a forged copy marked approved is refused too.)
+- E2.11 (added slice 2, Lakshya 2026-12-18): CIF quote whose intlFreightInsuranceInPrice exceeds goods value: abstain, needs intlFreightInsuranceInPrice.
+- E2.12 (added slice 2): intlFreightInsuranceInPrice entered on an FOB quote, and a duty rate entered on a DDP quote: each costs the same as the clean quote and gets INPUT CONFLICT; the clean quotes do not.
+- E2.13 (added slice 2): currency that is not 3 capital letters or has no FX: abstain, needs currency, and the odd text is not echoed.
+- E2.14 (added slice 2): freight key other than origin, main, destination: abstain, needs freight, and the odd key is not echoed.
+- E2.15 (added slice 2): USMCA qualifies ticked: USMCA CHECK flag, numbers unchanged.
 
 ## E3 Properties (500 random quotes each)
 - E3.1 Landed unit cost is never below the unit price in USD (except DDP, where it equals it plus non-duty items).
 - E3.2 Raising any cost input never lowers landed cost.
 - E3.3 Changing one quote's inputs never changes another quote's result.
-- E3.4 Every output value carries provenance (quote, user assumption, default).
+- E3.4 Every output value carries provenance, one of the four values: from quote, user assumption, default (illustrative), computed (tightened at slice 2, Lakshya Q4).
 - E3.5 Line items sum to the total within one cent.
 - E3.6 No output is NaN, Infinity or negative.
+- E3.8 (added slice 2, Lakshya 2026-12-18): totals and landed ranks are identical for three different rfq.today values (dates only change flags).
 - E3.7 (added slice 1, Lakshya 2026-12-18): engine total equals an independent exact calculator (BigInt, never imports src/engine) to the cent on 200 generated quotes the answer key says must rank.
 
 ## E4 Ranking

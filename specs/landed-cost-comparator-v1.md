@@ -120,6 +120,21 @@ Slice 1 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-1.md
 - Generator and seed (approved by Lakshya 2026-12-18, "ok"; changes Q4 option a): data/generate.mjs does not rewrite seed.json. It compares the parsed planted data with the parsed seed.json and fails on any difference, so seed formatting (7.10) is kept.
 - Excess MOQ memo is always present; its amount is 0 when order qty equals need.
 - Generator: data/generate.mjs plants the seeded quotes, writes data/answer-key.json, then adds messiness; seed.json stays byte-identical. evals/gen.mjs stays for E3 random quotes and gains a valid-or-abstain key.
+- Spec text edit (approved by Lakshya 2026-12-18, "5 yes"): stale lines in specs/evals-and-harness.md fixed (Tier 2 wording, case counts, floors, E5 lands at slice 6).
+
+Slice 2 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-2.md, "1a 2a 3a 4a 5 yes, ideas 1 2 3"):
+- Flags: compare().flags stays { [quoteId]: string[] } plus flags._rfq for RFQ-level flags; compare().flagNotes holds engine-built text per flag. landedCost() no longer returns flags. Flags never change a number. Names: the seven in section 6, plus INPUT CONFLICT, MODE MISMATCH, VALIDITY UNKNOWN, USMCA CHECK (per quote) and NO VALID QUOTE, DATE CHECKS SKIPPED (on _rfq). An abstained quote gets only NEEDS INPUT.
+- Today: the engine never reads the clock. The decision date is rfq.today (the harness and page copy seed.today into it). Dates are YYYY-MM-DD, compared as whole UTC days. LATE RISK when today + lead + transit is strictly after needBy. EXPIRED when validUntil is strictly before today. No rfq.today means DATE CHECKS SKIPPED.
+- Approval before slice 6: exportCsv refuses anything not approved; approve() throws a named Refusal for a missing reviewer, reason code or award quote, or an unacknowledged EXPIRED flag. Its success path stays for slice 6.
+- Provenance: assumption labels are one of the four values; "verify with broker" moves to a note. usmcaQualifies is "from quote". E3.4 checks the four allowed values.
+- New cases (ideas 1 to 3): E2.11 customs value below 0 abstains, E2.12 INPUT CONFLICT, E2.13 odd currency, E2.14 odd freight key, E2.15 USMCA CHECK, E3.8 totals and ranks do not change with rfq.today.
+- Slice 2 reliability blocks (approved by Lakshya 2026-12-18, "B1a B2 yes B3 yes"):
+  - B1: a freight key other than origin, main or destination abstains with needs "freight" and the key is never echoed. A known key the Incoterm does not need is ignored with a note and flags INPUT CONFLICT.
+  - B2: a refusal is an error named Refusal with a string code. compare() output is branded and frozen; approve() refuses unbranded input (NOT_A_COMPARISON), a missing reviewer, a reason code that is not 1 to 40 capital letters or underscores, an award quote that is not ranked (AWARD_NOT_RANKED), and an unacknowledged EXPIRED flag on the award quote (UNACKNOWLEDGED_FLAG). exportCsv refuses anything approve() did not create (NOT_APPROVED). E2.4 and E2.10 check this strictly.
+  - B3: leadTimeDays joins the whole-number list. Dates must be real calendar dates (YYYY-MM-DD that round-trip); a bad validUntil abstains with needs "validUntil". A missing or malformed rfq.today or rfq.needBy gives DATE CHECKS SKIPPED, with no abstention and no number change.
+- Field classes for dates: rfq.today and rfq.needBy are user assumption; validUntil is from quote.
+- INPUT CONFLICT triggers (approved in Q1 a and idea 1, recorded after the slice 2 audit): a freight line the Incoterm does not need (including any freight on DAP or DDP), a duty rate on a DDP or USMCA quote, and intlFreightInsuranceInPrice on any Incoterm other than CIF, CIP or DAP (EXW, FCA, FOB, DDP). Each value is ignored, never used, and named in the note. An unknown freight key abstains instead (B1).
+- DDP CHECK note: confirm current duties are in the price, who is importer of record, and that no tariff surcharge clause can be added later. EXPIRED and LATE RISK notes mark the decision date as a user assumption.
 
 ## 12. Tier 2 doctrine applied (all 13 phases of the agent framework)
 | Phase | How this project meets it | Slice |
