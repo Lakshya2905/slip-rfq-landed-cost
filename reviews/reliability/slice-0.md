@@ -209,3 +209,16 @@ The memo is outside the total and the ranking (specs/landed-cost-comparator-v1.m
 7. evals/CASES.md:111, E3.1 wording (CASES.md is not approved yet, so this is allowed now with Lakshya's OK).
 
 All fee and rate values above are illustrative and must be verified with a broker. I did not check them against current law.
+
+## Builder response (2026-12-18)
+- BLOCKED (excess MOQ months rule): resolved. Lakshya chose rule (c); spec section 11 records it; CASES.md step 15 shows 855.43; evals/cases.mjs E1.1 asserts memo 85543 cents (9d2c838).
+- 1.1 rec 1 (RED is weak): accepted as a known limit of slice 0; the answer-key fixture (idea 1) gives the positive proof.
+- 1.1 rec 2 (assert every line): done, E1.1 to E1.4 assert orderQty, all 10 lines, totalLanded, unitLanded and unitSticker (9d2c838).
+- 1.1 rec 3 (fixed list of 10 lines): not forced; assertions accept a missing line as 0 so the engine contract can decide at slice 1. Carried to the slice 1 checkpoint.
+- 1.1 rec 4 (E1.9 exact): done, 11884 and 0 cents (9d2c838).
+- Output contract conditions (a) to (d): (d) done on branch slice-0-audit-fixes (units written into the src/engine/index.mjs JSDoc). (a) to (c) are engine rules for slice 1, carried to its checkpoint.
+- 1.2 answers: E1.10 done (literal 400 and 100000 cents). E3.5 exact, E3.1 wording and E5 slice are outside slice 0; carried to the slice 1 and 2 checkpoints. The evals spec edit needs Lakshya's OK.
+- E1.5 both sides of the break and E1.7 price 20: done (CASES.md and cases.mjs, 9d2c838).
+- Idea 1 (answer-key fixture): run, not committed. It passed all E1 seeded cases and caught all 40 one-line one-cent changes plus the memo change; the activity-auditor re-ran an independent version. Reason not committed: it duplicates the slice 1 engine's job; it can go in evals/fixtures/ if Lakshya wants it kept.
+- Idea 2 (what would flip the ranking): logged for the slice 5 checkpoint, not built.
+- Items for slice 1 (DAP insurance, NRE in customs value, carrying base, days paid early start, missing required fields, E3 coverage gap, FX provenance): carried to the slice 1 checkpoint, not decided here.
