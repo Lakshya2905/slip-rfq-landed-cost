@@ -27,19 +27,23 @@ const golden = (id, k, build = (s) => s.quotes) => (e, s) => {
 };
 const variant = (id, change) => (s) => { const q = quote(s, id); change(q); return [q]; };
 const LINES = (g, f, i, d, mpf, hmf, b, nre, pay, carry) => ({ Goods: g, Freight: f, Insurance: i, Duty: d, MPF: mpf, HMF: hmf, 'Broker fee': b, 'Tooling / NRE': nre, 'Payment terms': pay, 'In-transit carrying': carry });
-// A refusal must be a real refusal, not a stub that is not built yet (otherwise an unbuilt function passes a trap).
-const refuses = (fn) => assert.throws(fn, (err) => err.name !== 'NotImplemented');
+// A refusal must be a named Refusal with a code (spec section 11, slice 2), so a crash or an unbuilt stub never passes a trap.
+const refuses = (fn, code) => assert.throws(fn, (err) => err.name === 'Refusal' && typeof err.code === 'string' && (code === undefined || err.code === code));
+const ALLOWED_PROVENANCE = ['from quote', 'user assumption', 'default (illustrative)', 'computed'];
+// E1 golden keys for the seeded quotes; the harness also checks data/answer-key.json against these.
+export const E1_KEY = {
+  A: { qty: 500, lines: LINES(9507042, 315000, 29466, 2642958, 32932, 11884, 15000, 0, 58605, 218564), total: 12831451, unit: 256.629, sticker: 190.1408, memo: 85543 },
+  B: { qty: 400, lines: LINES(8560000, 50000, 0, 232960, 28820, 10400, 15000, 0, 0, 145364), total: 9042544, unit: 226.0636, sticker: 214 },
+  C: { qty: 400, lines: LINES(9160000, 215000, 28125, 0, 0, 0, 15000, 0, 0, 20548), total: 9438673, unit: 235.9668, sticker: 229 },
+  D: { qty: 400, lines: LINES(10480000, 0, 0, 0, 0, 0, 0, 100000, 0, 5742), total: 10585742, unit: 264.6436, sticker: 262 },
+};
 
 export const cases = [
   // E1 Golden math. Answer keys are hand calculations written at slice 0, reviewed by reliability-architect.
-  { id: 'E1.1', set: 'E1', title: 'Quote A landed unit cost matches hand calc', run: golden('A', { qty: 500,
-      lines: LINES(9507042, 315000, 29466, 2642958, 32932, 11884, 15000, 0, 58605, 218564), total: 12831451, unit: 256.629, sticker: 190.1408, memo: 85543 }) },
-  { id: 'E1.2', set: 'E1', title: 'Quote B landed unit cost matches hand calc', run: golden('B', { qty: 400,
-      lines: LINES(8560000, 50000, 0, 232960, 28820, 10400, 15000, 0, 0, 145364), total: 9042544, unit: 226.0636, sticker: 214 }) },
-  { id: 'E1.3', set: 'E1', title: 'Quote C landed unit cost matches hand calc', run: golden('C', { qty: 400,
-      lines: LINES(9160000, 215000, 28125, 0, 0, 0, 15000, 0, 0, 20548), total: 9438673, unit: 235.9668, sticker: 229 }) },
-  { id: 'E1.4', set: 'E1', title: 'Quote D landed unit cost matches hand calc', run: golden('D', { qty: 400,
-      lines: LINES(10480000, 0, 0, 0, 0, 0, 0, 100000, 0, 5742), total: 10585742, unit: 264.6436, sticker: 262 }) },
+  { id: 'E1.1', set: 'E1', title: 'Quote A landed unit cost matches hand calc', run: golden('A', E1_KEY.A) },
+  { id: 'E1.2', set: 'E1', title: 'Quote B landed unit cost matches hand calc', run: golden('B', E1_KEY.B) },
+  { id: 'E1.3', set: 'E1', title: 'Quote C landed unit cost matches hand calc', run: golden('C', E1_KEY.C) },
+  { id: 'E1.4', set: 'E1', title: 'Quote D landed unit cost matches hand calc', run: golden('D', E1_KEY.D) },
   { id: 'E1.5', set: 'E1', title: 'Order qty on a break boundary uses the lower price', run: (e, s) => {
       const at = (need) => { const rfq = { ...s.rfq, needQty: need }; return e.compare(rfq, [quote(s, 'A')], s.assumptions).results.A; };
       const on = at(1000); assert.equal(on.orderQty, 1000); assert.equal(amt(on, 'Goods'), 18169014);
@@ -98,7 +102,10 @@ export const cases = [
       const q = quote(s, 'B'); q.validUntil = '2026-12-01';
       const r = e.compare(s.rfq, [q, quote(s, 'C')], s.assumptions);
       assert.ok(flagsOf(r, 'B').includes('EXPIRED'));
-      refuses(() => e.approve(r, { reviewer: 'Test', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] })); } },
+      const decision = { reviewer: 'Test', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] };
+      refuses(() => e.approve(r, decision), 'UNACKNOWLEDGED_FLAG');
+      // Differential (slice 2, Lakshya B2): acknowledging EXPIRED removes the refusal, so the flag is the only reason.
+      try { e.approve(r, { ...decision, acknowledgedFlags: ['EXPIRED'] }); } catch (err) { assert.notEqual(err.name, 'Refusal', `refused for ${err.code}`); } } },
   { id: 'E2.5', set: 'E2', title: 'Lead plus transit past need-by: LATE RISK', run: (e, s) => {
       const q = quote(s, 'A'); q.leadTimeDays = 90;
       const r = e.compare(s.rfq, [q], s.assumptions); assert.ok(flagsOf(r, 'A').includes('LATE RISK')); } },
@@ -115,19 +122,94 @@ export const cases = [
       const r = e.compare(s.rfq, [quote(s, 'B'), without(quote(s, 'A'), 'currency')], s.assumptions);
       assert.ok((r.flags._rfq ?? []).includes('SINGLE VALID QUOTE')); } },
   { id: 'E2.10', set: 'E2', title: 'Export before approval: engine refuses', run: (e, s) => {
-      const r = e.compare(s.rfq, s.quotes, s.assumptions); refuses(() => e.exportCsv(r)); } },
+      const r = e.compare(s.rfq, s.quotes, s.assumptions); refuses(() => e.exportCsv(r), 'NOT_APPROVED');
+      refuses(() => e.exportCsv({ ...r, approved: true }), 'NOT_APPROVED'); } },
+  // E2.11 to E2.15 added at slice 2 (Lakshya, 2026-12-18). Each changes one thing from a clean quote.
+  { id: 'E2.11', set: 'E2', title: 'Deduction above goods value: customs value below 0 abstains', run: (e, s) => {
+      const q = quote(s, 'B'); q.intlFreightInsuranceInPrice = 90000;
+      const r = e.compare(s.rfq, [q], s.assumptions);
+      assert.ok(r.abstained.some((a) => a.id === 'B' && a.needs.includes('intlFreightInsuranceInPrice'))); assert.equal(r.results.B, undefined); } },
+  { id: 'E2.12', set: 'E2', title: 'Values the Incoterm ignores (FOB deduction, DDP duty rate): INPUT CONFLICT, cost unchanged', run: (e, s) => {
+      const q = quote(s, 'A'); q.intlFreightInsuranceInPrice = 2400; const base = quote(s, 'A'); base.id = 'A0';
+      const r = e.compare(s.rfq, [q, base], s.assumptions);
+      assert.equal(r.results.A.totalLanded, 12831451); assert.equal(r.results.A0.totalLanded, 12831451);
+      assert.ok(flagsOf(r, 'A').includes('INPUT CONFLICT')); assert.ok(!flagsOf(r, 'A0').includes('INPUT CONFLICT'));
+      // Second half (idea 1 ii): a duty rate on a DDP quote is not used and is flagged.
+      const d = quote(s, 'D'); d.dutyRate = { mfn: 0.028, additional: 0 }; const d0 = quote(s, 'D'); d0.id = 'D0';
+      const r2 = e.compare(s.rfq, [d, d0], s.assumptions);
+      assert.equal(r2.results.D.totalLanded, 10585742); assert.ok(flagsOf(r2, 'D').includes('INPUT CONFLICT')); assert.ok(!flagsOf(r2, 'D0').includes('INPUT CONFLICT')); } },
+  { id: 'E2.13', set: 'E2', title: 'Odd currency abstains and is never echoed', run: (e, s) => {
+      const q = quote(s, 'B'); q.currency = '<img src=x>';
+      const r = e.compare(s.rfq, [q], s.assumptions);
+      assert.ok(r.abstained.some((a) => a.id === 'B' && a.needs.includes('currency'))); assert.ok(!JSON.stringify(r).includes('<img'));
+      const q2 = quote(s, 'B'); q2.currency = 'EUR';
+      assert.ok(e.compare(s.rfq, [q2], s.assumptions).abstained.some((a) => a.id === 'B' && a.needs.includes('currency'))); } },
+  { id: 'E2.14', set: 'E2', title: 'Unknown freight key abstains and is never echoed', run: (e, s) => {
+      const q = quote(s, 'B'); q.freight = { destination: 500, customsexam: 300 };
+      const r = e.compare(s.rfq, [q], s.assumptions);
+      assert.ok(r.abstained.some((a) => a.id === 'B' && a.needs.includes('freight'))); assert.ok(!JSON.stringify(r).includes('customsexam')); } },
+  { id: 'E2.15', set: 'E2', title: 'USMCA ticked: USMCA CHECK flag, numbers unchanged', run: (e, s) => {
+      const r = e.compare(s.rfq, [quote(s, 'B'), quote(s, 'C')], s.assumptions);
+      assert.ok(flagsOf(r, 'C').includes('USMCA CHECK')); assert.equal(r.results.C.totalLanded, 9438673); assert.ok(!flagsOf(r, 'B').includes('USMCA CHECK'));
+      const un = quote(s, 'C'); un.usmcaQualifies = false;
+      assert.ok(e.compare(s.rfq, [un], s.assumptions).abstained.some((a) => a.id === 'C' && a.needs.includes('dutyRate'))); } },
 
   // E3 Properties over 500 generated quotes.
   ...[
     ['E3.1', 'Landed unit cost never below USD unit price', (e, s, r, q) => assert.ok(r.unitLanded + 1e-9 >= r.unitSticker, q.id)],
     ['E3.3', 'Changing one quote never changes another', null],
-    ['E3.4', 'Every line item carries provenance', (e, s, r) => r.lines.forEach((l) => assert.ok(l.provenance, l.name))],
+    ['E3.4', 'Every line item carries provenance', (e, s, r) => r.lines.forEach((l) => {
+      assert.ok(ALLOWED_PROVENANCE.includes(l.provenance), l.name); // tightened at slice 2 (Lakshya Q4): one of the four values
+      for (const i of l.inputs ?? []) assert.ok(ALLOWED_PROVENANCE.includes(i.provenance), `${l.name} input ${i.name}`); })],
     ['E3.5', 'Line items sum to total within one cent', (e, s, r) => assert.ok(Math.abs(r.lines.reduce((a, l) => a + l.amount, 0) - r.totalLanded) <= 0.01)],
     ['E3.6', 'No NaN, Infinity or negative outputs', (e, s, r) => r.lines.forEach((l) => assert.ok(Number.isFinite(l.amount) && l.amount >= 0, l.name))],
   ].filter(([, , f]) => f).map(([id, title, check]) => ({ id, set: 'E3', title, run: (e, s) => {
       const qs = randomQuotes(500); const cmp = e.compare(s.rfq, qs, s.assumptions);
       for (const q of qs) { const r = cmp.results[q.id]; assert.ok(r, `${q.id} is complete but abstained`); check(e, s, { ...r, unitSticker: cmp.ranked.find((x) => x.id === q.id)?.unitSticker ?? 0 }, q); } } })),
-  { id: 'E3.2', set: 'E3', title: 'Raising any cost input never lowers landed cost', run: todo('monotonicity check over freight, duty, price, nre, carrying') },
+  { id: 'E3.2', set: 'E3', title: 'Raising any cost input never lowers landed cost', run: (e, s) => {
+      // Exact cents. MPF test baseline (not real rates) so both clamps bind on many quotes (reliability slice-2 Q-b).
+      const base = clone(s.assumptions); base.mpf = { rate: 0.001, min: 100, max: 200, provenance: 'default (illustrative)' };
+      const qs = randomQuotes(60, 11);
+      const totals = (quotes, a) => { const r = e.compare(s.rfq, quotes, a); for (const q of quotes) assert.ok(r.results[q.id], `${q.id} must rank`); return Object.fromEntries(quotes.map((q) => [q.id, r.results[q.id].totalLanded])); };
+      const t0 = totals(qs, base);
+      const qBump = (f) => { const c = clone(qs); c.forEach(f); return totals(c, base); };
+      const aBump = (f) => { const a = clone(base); f(a); return totals(qs, a); };
+      const up = [
+        ['unit price', qBump((q) => q.priceBreaks.forEach((b) => { b.unitPrice = Math.round(b.unitPrice * 105) / 100; }))],
+        ['freight origin', qBump((q) => { q.freight.origin += 100; })], ['freight main', qBump((q) => { q.freight.main += 100; })],
+        ['freight destination', qBump((q) => { q.freight.destination += 100; })],
+        ['duty mfn', qBump((q) => { q.dutyRate.mfn += 0.01; })], ['duty additional', qBump((q) => { q.dutyRate.additional += 0.05; })],
+        ['nre', qBump((q) => { q.nre += 500; })], ['deposit', qBump((q) => { q.depositPct = Math.min(1, q.depositPct + 0.1); })],
+        ['days paid early', qBump((q) => { q.daysPaidEarly += 10; })], ['transit days', qBump((q) => { q.transitDays += 5; })],
+        ['carrying rate', aBump((a) => { a.carryingRateAnnual.value += 0.02; })], ['cost of capital', aBump((a) => { a.costOfCapitalAnnual.value += 0.02; })],
+        ['insurance rate', aBump((a) => { a.insuranceRate.value += 0.001; })], ['HMF rate', aBump((a) => { a.hmfRate.value += 0.0005; })],
+        ['broker fee', aBump((a) => { a.brokerFee.value += 50; })], ['MPF rate', aBump((a) => { a.mpf.rate += 0.0002; })],
+        ['MPF min', aBump((a) => { a.mpf.min += 20; })], ['MPF max', aBump((a) => { a.mpf.max += 20; })],
+      ];
+      for (const [name, t] of up) {
+        for (const id of Object.keys(t0)) assert.ok(t[id] >= t0[id], `${name} lowered ${id}`);
+        assert.ok(Object.keys(t0).some((id) => t[id] > t0[id]), `${name} raised no quote (bump too weak to test)`);
+      }
+      const down = [
+        ['freight and insurance in price', qBump((q) => { if (q.intlFreightInsuranceInPrice !== undefined) q.intlFreightInsuranceInPrice += 100; })],
+        ['amortization qty', qBump((q) => { q.nreAmortizationQty += 100; })],
+      ];
+      for (const [name, t] of down) for (const id of Object.keys(t0)) assert.ok(t[id] <= t0[id], `${name} raised ${id}`);
+      const same = [['lead time', qBump((q) => { q.leadTimeDays += 30; })], ['valid until', qBump((q) => { q.validUntil = '2026-01-01'; })]];
+      for (const [name, t] of same) assert.deepEqual(t, t0, `${name} changed a total`); } },
+  { id: 'E3.8', set: 'E3', title: 'Dates change flags only: totals and ranks equal for any decision date', run: (e, s) => {
+      const src = readFileSync(new URL('../src/engine/index.mjs', import.meta.url), 'utf8');
+      assert.ok(!/Date\.now\s*\(|new\s+Date\s*\(/.test(src), 'engine must not read the clock');
+      const qs = [...s.quotes, ...randomQuotes(40, 5)];
+      const run = (today) => { const rfq = { ...s.rfq }; if (today === undefined) delete rfq.today; else rfq.today = today; return e.compare(rfq, qs, s.assumptions); };
+      const runs = [s.rfq.today, '2027-03-01', '2026-01-01', undefined, 'tomorrow'].map(run);
+      for (const r of runs.slice(1)) {
+        assert.deepEqual(JSON.parse(JSON.stringify(r.results)), JSON.parse(JSON.stringify(runs[0].results)));
+        assert.deepEqual(r.ranked, runs[0].ranked); assert.deepEqual(r.abstained, runs[0].abstained);
+      }
+      assert.notDeepEqual(JSON.stringify(runs[0].flags), JSON.stringify(runs[1].flags), 'dates must change some flag');
+      assert.ok(!runs[0].flags._rfq.includes('DATE CHECKS SKIPPED'));
+      for (const r of runs.slice(3)) assert.ok(r.flags._rfq.includes('DATE CHECKS SKIPPED')); } },
   { id: 'E3.3', set: 'E3', title: 'Changing one quote never changes another', run: (e, s) => {
       const qs = randomQuotes(50); const a = e.compare(s.rfq, qs, s.assumptions);
       const qs2 = structuredClone(qs); qs2[0].priceBreaks[0].unitPrice *= 2; const b = e.compare(s.rfq, qs2, s.assumptions);
@@ -135,7 +217,7 @@ export const cases = [
 
   { id: 'E3.7', set: 'E3', title: 'Engine matches an independent exact calculator to the cent on 200 generated quotes', run: (e, s) => {
       const src = readFileSync(new URL('./exact.mjs', import.meta.url), 'utf8');
-      assert.ok(!/from\s+['"][^'"]*src\//.test(src), 'evals/exact.mjs must not import src/');
+      assert.ok(!/from\s+['"][^'"]*src\//.test(src) && !/import\s*\(|require\s*\(/.test(src), 'evals/exact.mjs must not import src/');
       const qs = randomQuotes(200, 7); const cmp = e.compare(s.rfq, qs, s.assumptions);
       for (const q of qs) {
         const r = cmp.results[q.id]; assert.ok(r, `${q.id} must rank but abstained`);

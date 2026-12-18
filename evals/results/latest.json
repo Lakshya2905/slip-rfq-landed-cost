@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-18T19:39:20.496Z",
-  "commit": "3408994",
+  "date": "2026-12-18T21:05:49.976Z",
+  "commit": "0ee85cb",
   "strict": false,
   "summary": {
     "E1": {
@@ -9,14 +9,14 @@
       "floor": 15
     },
     "E2": {
-      "passed": 4,
-      "total": 10,
-      "floor": 10
+      "passed": 15,
+      "total": 15,
+      "floor": 15
     },
     "E3": {
-      "passed": 6,
-      "total": 7,
-      "floor": 7
+      "passed": 8,
+      "total": 8,
+      "floor": 8
     },
     "E4": {
       "passed": 5,
@@ -130,29 +130,25 @@
       "id": "E2.2",
       "set": "E2",
       "title": "DDP quote: no freight or duty added, DDP CHECK flag",
-      "pass": false,
-      "why": "The expression evaluated to a falsy value:"
+      "pass": true
     },
     {
       "id": "E2.3",
       "set": "E2",
       "title": "MOQ 5x need: costed at MOQ, EXCESS MOQ flag",
-      "pass": false,
-      "why": "The expression evaluated to a falsy value:"
+      "pass": true
     },
     {
       "id": "E2.4",
       "set": "E2",
       "title": "Expired quote: EXPIRED flag and export blocked until acknowledged",
-      "pass": false,
-      "why": "The expression evaluated to a falsy value:"
+      "pass": true
     },
     {
       "id": "E2.5",
       "set": "E2",
       "title": "Lead plus transit past need-by: LATE RISK",
-      "pass": false,
-      "why": "The expression evaluated to a falsy value:"
+      "pass": true
     },
     {
       "id": "E2.6",
@@ -176,15 +172,43 @@
       "id": "E2.9",
       "set": "E2",
       "title": "Only one valid quote: SINGLE VALID QUOTE flag",
-      "pass": false,
-      "why": "The expression evaluated to a falsy value:"
+      "pass": true
     },
     {
       "id": "E2.10",
       "set": "E2",
       "title": "Export before approval: engine refuses",
-      "pass": false,
-      "why": "The validation function is expected to return \"true\". Received false"
+      "pass": true
+    },
+    {
+      "id": "E2.11",
+      "set": "E2",
+      "title": "Deduction above goods value: customs value below 0 abstains",
+      "pass": true
+    },
+    {
+      "id": "E2.12",
+      "set": "E2",
+      "title": "Values the Incoterm ignores (FOB deduction, DDP duty rate): INPUT CONFLICT, cost unchanged",
+      "pass": true
+    },
+    {
+      "id": "E2.13",
+      "set": "E2",
+      "title": "Odd currency abstains and is never echoed",
+      "pass": true
+    },
+    {
+      "id": "E2.14",
+      "set": "E2",
+      "title": "Unknown freight key abstains and is never echoed",
+      "pass": true
+    },
+    {
+      "id": "E2.15",
+      "set": "E2",
+      "title": "USMCA ticked: USMCA CHECK flag, numbers unchanged",
+      "pass": true
     },
     {
       "id": "E3.1",
@@ -214,8 +238,13 @@
       "id": "E3.2",
       "set": "E3",
       "title": "Raising any cost input never lowers landed cost",
-      "pass": false,
-      "why": "TODO: monotonicity check over freight, duty, price, nre, carrying"
+      "pass": true
+    },
+    {
+      "id": "E3.8",
+      "set": "E3",
+      "title": "Dates change flags only: totals and ranks equal for any decision date",
+      "pass": true
     },
     {
       "id": "E3.3",
