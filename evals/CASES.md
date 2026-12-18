@@ -94,7 +94,7 @@ Single-element checks
 - E1.10: quote D Tooling / NRE = 6000 / 2400 x 400 = 1,000.00.
 
 Cross-check: every number above was also computed by a throwaway exact-fraction script (BigInt, half-up), not by the engine. Both agree to the cent.
-Note for slice 1 (E4.3, not asserted yet): with A's additional duty set to 0, A's total is 104,130.16 and unit 208.2603, so the landed ranking becomes A, B, C, D.
+Note for slice 1 (E4.3, not asserted yet: it is an E4 ranking case and E4 lands at slice 1 with the engine; the prediction was checked by reliability-architect and the activity-auditor): with A's additional duty set to 0, A's total is 104,130.16 and unit 208.2603, so the landed ranking becomes A, B, C, D.
 
 ## E2 Traps (behavior)
 - E2.1 Duty rate blank on a non-DDP, non-USMCA quote: ABSTAIN, "NEEDS INPUT: duty rate", not ranked.

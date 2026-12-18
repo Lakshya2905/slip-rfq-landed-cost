@@ -47,32 +47,36 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Q4 and Q3 confirmed (Lakshya, "yes to all"): USMCA-qualifying quote pays 0 duty and 0 MPF; broker fee on A, B, C, not DDP D; excess MOQ cost is a memo line outside the landed unit total; seed duty rates stay, stated as illustrative, not current law. Standing rule: when the spec is silent, follow real US customs practice. All recorded in spec section 11.
 - 2026-12-18: Public files name no individual: the contact is "the sourcing lead" (Lakshya). His name, employer role, call quotes, dates and email details live only in PRIVATE_NOTES.md, which is git-ignored. Sweep for the name before every commit.
 - 2026-12-18: Excess MOQ memo uses months = Q_need / (annual / 12), rule (c), 855.43 for quote A (Lakshya). Security headers and CSP (security review M3) stay at slice 7 as planned (Lakshya).
+- 2026-12-18: Accepted exception to security finding H1 (Lakshya): public files keep "the sourcing lead" and the planned-send tracking. Reason: the repo and spec name the company throughout, so hiding the company is not possible; no personal name, quote or date of contact is public.
+- 2026-12-18: An internal product term from the call and two call quotes reached the first public commit. History rewritten (Lakshya, "Yes, rewrite"): main moved from e1c890b to 9d2c838 the same day. The old commit is unreferenced but stays fetchable by its SHA on GitHub until GitHub purges it; only GitHub Support can force that.
 
-## Current state
+## Current state (2026-12-18, slice 0 done: activity-auditor PASS on re-audit)
 | Piece | Built | Green |
 | --- | --- | --- |
 | PROJECT_MEMORY.md | yes | n/a |
 | CLAUDE.md standards | yes | n/a |
-| Spec v1 | draft | awaiting Lakshya |
+| Spec v1 | draft; slice 0 rules approved and recorded in section 11 | n/a |
 | Feature file | draft | awaiting Lakshya |
-| Agents (6) | yes | not yet run |
-| Evals spec + 37 cases | draft | awaiting Lakshya |
-| Starter scaffold (engine stubs, seed data, CI to Vercel) | yes | n/a |
-| Harness (evals/run.mjs, 37 cases as code) | yes | seen RED in the cloud check Dec 18 (strict exit 1); re-confirm in his repo at slice 0 |
-| Research: existing tools | no | n/a |
+| Agents (6) | yes | all six run at slice 0 (reviews/) |
+| Evals spec + 37 cases | draft; E1 hand calcs written and checked (evals/CASES.md) | evals spec has stale lines (Tier 1 wording, E5 slice 4 vs 6), awaiting Lakshya's OK to fix |
+| Starter scaffold (engine stubs, seed data, CI to Vercel) | yes; seed has MPF FY2027 and intlFreightInsuranceInPrice | n/a |
+| Harness (evals/run.mjs, 37 cases as code) | yes; E1 cases are real assertions (E1.1 to E1.10) | strict RED x5, exit 1 at slice 0 (reviews/audit/slice-0-strict-red.txt); normal run exit 0, nothing gating yet |
+| Research: existing tools, skills and libraries | yes (research/) | n/a; Slip design tokens NOT captured, needed before slice 5 |
+| Repo | public, Lakshya2905/slip-rfq-landed-cost, main protected (evals required, admins enforced, no force push) | evals check green on main |
 | Engine + asserted examples | no | no |
 | Page / UI | no | no |
-| Demo-live deploy | no | no |
+| Demo-live deploy | no; Vercel not linked, deploy job fails until secrets are set | no |
 | Sent to the sourcing lead | no | no |
 
 ## Open questions (awaiting Lakshya)
-- None. Waiting for his go to start slice 0.
+- OK to fix the stale lines in specs/evals-and-harness.md (Tier 1 wording, E5 lands at slice 6)?
+- Vercel: run `npx vercel link` and add VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID repo secrets (his logins).
+- Design tokens: paste DevTools getComputedStyle output, or allow a read-only curl of the public stylesheet (before slice 5).
 
 ## Next steps
-1. Lakshya answers open questions 1 to 4 and approves the spec and feature file.
-2. Run tools-researcher, then skills-advisor, then reliability-architect on the spec (see docs/PROJECT_STRUCTURE.md, phase order).
-3. Build slices 0 to 4 (spec section 9): build-interviewer checkpoint first, harness seen red at slice 0, activity-auditor PASS on each slice.
-4. Deploy, verify as a stranger, draft the note to the sourcing lead for Lakshya's OK, log SENT here and in Session_Log.md.
+1. Slice 1 (spec section 9): build-interviewer checkpoint first. Carry in the slice 1 items from reviews/reliability/slice-0.md (Builder response): DAP insurance, NRE in customs value, carrying base, days paid early start, required fields list, E3 coverage gap, FX provenance, fixed 10-line output, integer unit math and exact ranking.
+2. Security headers and CSP (M3) land at slice 7, and before slice 5 ships editable fields.
+3. Build slices 1 to 7 with activity-auditor PASS on each, deploy, verify as a stranger, draft the note to the sourcing lead for Lakshya's OK.
 
 ## Scars
-- (none yet)
+- 2026-12-18: Private call details reached the first public commit through review and research files written by agents (a search term listed in a report, quotes in a research table). Rule: sweep every tracked file against PRIVATE_NOTES.md terms right before each commit, including agent-written reviews.

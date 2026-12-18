@@ -1,6 +1,6 @@
 # Checkpoint: slice 0
 
-Written by build-interviewer, 2026-12-18. Status: waiting for Lakshya. The builder does not start any MUST ANSWER item until the Answers section at the bottom is filled in.
+Written by build-interviewer, 2026-12-18. Status: answered by Lakshya on 2026-12-18 (section 5). The builder does not start any MUST ANSWER item until the Answers section at the bottom is filled in.
 
 ## 1. What this slice will build
 Slice 0 builds no product code. It proves the eval harness can fail (`npm run evals:strict` prints RED for all 5 sets and exits 1), and it writes the line-by-line hand calculations for quotes A to D in evals/CASES.md, which become real assertions in evals/cases.mjs in place of the matching TODO cases (E1.1 to E1.4, E1.5, E1.7, E1.8, plus E4.3's hand prediction if the numbers allow). It also puts the repo on GitHub with main protected (check "gate / evals" required, enforced for admins) and confirms the Action runs on a push.

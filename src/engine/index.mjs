@@ -29,7 +29,9 @@ export function validateQuote(quote, rfq, assumptions) { throw new NotImplemente
 
 /**
  * Slice 1. Landed cost for one RankableQuote.
- * Returns { orderQty, unitLanded, totalLanded, lines: [{ name, amount, provenance }], flags: string[] }.
+ * Returns { orderQty, unitLanded, totalLanded, lines: [{ name, amount, provenance }], memo: [{ name, amount, provenance }], flags: string[] }.
+ * Units (spec section 11): amount and totalLanded are integer cents. unitLanded and unitSticker are dollars at 4 decimals,
+ * computed with integer math from totalLanded and orderQty. memo lines (Excess MOQ carrying) are outside totalLanded.
  */
 export function landedCost(rankableQuote, rfq, assumptions) { throw new NotImplemented('landedCost', 1); }
 
