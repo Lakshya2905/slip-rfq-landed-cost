@@ -10,6 +10,8 @@ Hand calculations for E1 are filled in at slice 0, before the engine exists.
 - E1.8: MPF clamps to the maximum on a large shipment.
 - E1.9: HMF applies to ocean, not to truck.
 - E1.10: tooling amortization over the stated quantity.
+- E1.11 to E1.14 (added slice 1, Lakshya 2026-12-18): one EXW, one CIP, one DAP and one air-mode quote, each hand-calculated to the cent.
+- E1.15 (added slice 1): every line has a non-empty formula string; quote A's Duty formula text matches the hand calc.
 
 ### E1 hand calculations (slice 0, Lakshya's rules in spec section 11, written before the engine exists)
 All data synthetic, all rates illustrative and not claimed as current law. Seed: data/seed.json, today 2026-12-21.
@@ -94,7 +96,53 @@ Single-element checks
 - E1.10: quote D Tooling / NRE = 6000 / 2400 x 400 = 1,000.00.
 
 Cross-check: every number above was also computed by a throwaway exact-fraction script (BigInt, half-up), not by the engine. Both agree to the cent.
-Note for slice 1 (E4.3, not asserted yet: it is an E4 ranking case and E4 lands at slice 1 with the engine; the prediction was checked by reliability-architect and the activity-auditor): with A's additional duty set to 0, A's total is 104,130.16 and unit 208.2603, so the landed ranking becomes A, B, C, D.
+E4.3 (asserted at slice 1; the prediction was checked by reliability-architect and the activity-auditor): with A's additional duty set to 0, A's total is 104,130.16 and unit 208.2603, so the landed ranking becomes A, B, C, D.
+
+### E1.11 to E1.15 hand calculations (slice 1, rules in spec section 11, written before the engine exists)
+Each quote is a seeded quote with the listed fields changed. Same assumptions and conventions as above. rfq need 400.
+
+E1.11 EXW: quote A with incoterm EXW and freight { origin 400, main 2600, destination 550 }.
+1. Q = 500. Goods G = 95,070.42 (as A).
+2. Freight (EXW = origin + main + destination) = 400 + 2600 + 550 = 3,550.00.
+3. Insurance = 0.003 x (95070.42 + 3550.00) = 0.003 x 98620.42 = 295.86126, so 295.86.
+4. CV = G = 95,070.42. Duty = 95070.42 x 0.278 = 26,429.58. MPF = 329.32. HMF = 118.84. Broker fee = 150.00. Tooling = 0.00.
+5. Payment terms = 586.05 (as A).
+6. In-transit carrying = (95070.42 + 3550.00 + 26429.58) x 0.20 x 32 / 365 = 125050.00 x 0.20 x 32 / 365 = 2192.6575, so 2,192.66.
+7. Total = 95070.42 + 3550.00 + 295.86 + 26429.58 + 329.32 + 118.84 + 150.00 + 0.00 + 586.05 + 2192.66 = 128,722.73.
+8. Landed unit = 128722.73 / 500 = 257.44546, so 257.4455. Sticker 190.1408.
+9. Memo, Excess MOQ carrying = 100 x (12872273 cents / 500) x 0.20 x 2 / 12 = 12872273 / 150 = 85815.15 cents, so 858.15.
+
+E1.12 CIP: quote B with incoterm CIP, freight { destination 650 }, intlFreightInsuranceInPrice 1800, dutyRate { mfn 0.035, additional 0 }.
+1. Q = 400. G = 85,600.00. Freight (CIP = destination) = 650.00. Insurance = 0.00 (CIP includes it).
+2. CV = 85600.00 - 1800.00 = 83,800.00.
+3. Duty = 83800.00 x 0.035 = 2,933.00. MPF = 0.003464 x 83800 = 290.2832, so 290.28. HMF = 0.00125 x 83800 = 104.75. Broker fee = 150.00.
+4. Tooling 0.00, payment terms 0.00.
+5. In-transit carrying = (85600.00 + 650.00 + 2933.00) x 0.20 x 30 / 365 = 89183.00 x 0.20 x 30 / 365 = 1466.0219, so 1,466.02.
+6. Total = 85600.00 + 650.00 + 2933.00 + 290.28 + 104.75 + 150.00 + 1466.02 = 91,194.05.
+7. Landed unit = 91194.05 / 400 = 227.985125, so 227.9851. Sticker 214.0000.
+
+E1.13 DAP with NRE: quote B with incoterm DAP, priceBreaks [{ minQty 300, unitPrice 224 }], no freight lines, intlFreightInsuranceInPrice 2900, dutyRate { mfn 0.028, additional 0.10 }, nre 3000, nreAmortizationQty 2400.
+1. Q = 400. G = 224 x 400 = 89,600.00. Freight = 0.00 (DAP, seller delivers to the door). Insurance = 0.00 (DAP, spec section 11).
+2. Tooling / NRE = 3000 / 2400 x 400 = 500.00 (below the 3,000 cap).
+3. CV = G - intlFreightInsuranceInPrice + NRE share = 89600.00 - 2900.00 + 500.00 = 87,200.00.
+4. Duty = 87200.00 x (0.028 + 0.10) = 87200.00 x 0.128 = 11,161.60. MPF = 0.003464 x 87200 = 302.0608, so 302.06. HMF = 0.00125 x 87200 = 109.00. Broker fee = 150.00.
+5. Payment terms 0.00.
+6. In-transit carrying = (89600.00 + 0.00 + 11161.60) x 0.20 x 30 / 365 = 100761.60 x 0.20 x 30 / 365 = 1656.3551, so 1,656.36.
+7. Total = 89600.00 + 0.00 + 0.00 + 11161.60 + 302.06 + 109.00 + 150.00 + 500.00 + 0.00 + 1656.36 = 103,479.02.
+8. Landed unit = 103479.02 / 400 = 258.69755, so 258.6976 (an exact half, rounded up). Sticker 224.0000.
+
+E1.14 air: quote A with incoterm FCA, mode air, freight { main 9800, destination 300 }, transitDays 5. (FCA, not FOB, because FOB is a sea term; same freight rule, no number changes.)
+1. Q = 500. G = 95,070.42. Freight = 9800 + 300 = 10,100.00.
+2. Freight (FCA = main + destination) as above. Insurance = 0.003 x (95070.42 + 10100.00) = 0.003 x 105170.42 = 315.51126, so 315.51.
+3. CV = 95,070.42. Duty = 26,429.58. MPF = 329.32. HMF = 0.00 (air, ocean only). Broker fee = 150.00. Payment terms = 586.05.
+4. In-transit carrying = (95070.42 + 10100.00 + 26429.58) x 0.20 x 5 / 365 = 131600.00 x 0.20 x 5 / 365 = 360.5479, so 360.55.
+5. Total = 95070.42 + 10100.00 + 315.51 + 26429.58 + 329.32 + 0.00 + 150.00 + 0.00 + 586.05 + 360.55 = 133,341.43.
+6. Landed unit = 133341.43 / 500 = 266.68286, so 266.6829. Sticker 190.1408.
+7. Memo, Excess MOQ carrying = 100 x (13334143 cents / 500) x 0.20 x 2 / 12 = 13334143 / 150 = 88894.29 cents, so 888.94.
+
+E1.15 formula strings: every one of the 10 lines on all four seeded quotes has a non-empty formula. Quote A's Duty formula is exactly "95,070.42 x (2.8% + 25%)" (customs value with thousands separators and 2 decimals, then each rate as a percent with no trailing zeros).
+
+Cross-check: E1.11 to E1.14 were computed by a throwaway exact-fraction script (BigInt, half-up) and re-added by hand. Both agree to the cent.
 
 ## E2 Traps (behavior)
 - E2.1 Duty rate blank on a non-DDP, non-USMCA quote: ABSTAIN, "NEEDS INPUT: duty rate", not ranked.
@@ -115,6 +163,7 @@ Note for slice 1 (E4.3, not asserted yet: it is an E4 ranking case and E4 lands 
 - E3.4 Every output value carries provenance (quote, user assumption, default).
 - E3.5 Line items sum to the total within one cent.
 - E3.6 No output is NaN, Infinity or negative.
+- E3.7 (added slice 1, Lakshya 2026-12-18): engine total equals an independent exact calculator (BigInt, never imports src/engine) to the cent on 200 generated quotes the answer key says must rank.
 
 ## E4 Ranking
 - E4.1 Seeded RFQ: A is rank 1 on sticker and not rank 1 on landed (the planted insight).
