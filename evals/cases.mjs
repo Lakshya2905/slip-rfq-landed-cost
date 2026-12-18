@@ -2,7 +2,9 @@
 // TODO cases fail on purpose until their answer key or check is written. They are RED, never skipped.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { randomQuotes } from './gen.mjs';
+import { createHash } from 'node:crypto';
+import { randomQuotes, rng } from './gen.mjs';
+import { golden as ledgerGolden } from './ledger-golden.mjs';
 import { exactLanded } from './exact.mjs';
 
 const todo = (what) => () => { throw new Error(`TODO: ${what}`); };
@@ -31,6 +33,23 @@ const LINES = (g, f, i, d, mpf, hmf, b, nre, pay, carry) => ({ Goods: g, Freight
 const refuses = (fn, code) => assert.throws(fn, (err) => err.name === 'Refusal' && typeof err.code === 'string' && (code === undefined || err.code === code));
 const ALLOWED_PROVENANCE = ['from quote', 'user assumption', 'default (illustrative)', 'computed'];
 // E1 golden keys for the seeded quotes; the harness also checks data/answer-key.json against these.
+// E6 ledger helpers (slice 3). Times are fixed text, never the clock.
+const nodeSha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
+const ZERO64 = '0'.repeat(64);
+const atS = (i) => new Date(Date.UTC(2026, 11, 21, 9, 0, 0) + i * 1000).toISOString().slice(0, 19) + 'Z';
+const edit = (i) => ({ scope: 'assumption', target: null, field: 'fx.CNY', old: 7.1, new: Math.round(710 + i) / 100 + 1 });
+const fill = (L, n, step = 1) => { for (let i = 0; i < n; i++) L.append('INPUT_EDITED', edit(i), atS(i * step)); return L; };
+const bad = (badSeq, reason) => ({ ok: false, badSeq, reason });
+// Re-hash one parsed line with node:crypto (the hashed object is every field but hash).
+const rehash = (e, o) => { const { hash, ...rest } = o; return { ...o, hash: nodeSha(e.canonicalJson(rest)) }; };
+const VALID = {
+  INPUT_EDITED: () => edit(0),
+  COMPARE_RUN: () => ({ inputsHash: 'cd'.repeat(32), outputHash: 'ef'.repeat(32), rankedIds: ['B', 'C', 'A', 'D'], flagCount: 3 }),
+  FLAG_ACKNOWLEDGED: () => ({ quoteId: 'A', flag: 'FX EXPOSURE' }),
+  APPROVAL: () => ({ reviewer: 'Test Reviewer', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: ['EXPIRED'], outputHash: 'ab'.repeat(32) }),
+  EXPORT: () => ({ format: 'csv', approvalSeq: 0, rowCount: 4, fileHash: '12'.repeat(32) }),
+  OVERRIDE: () => ({ quoteId: 'A', field: 'freight.main', old: 3150, new: 3300, reasonCode: 'SUPPLIER_CONFIRMED' }),
+};
 export const E1_KEY = {
   A: { qty: 500, lines: LINES(9507042, 315000, 29466, 2642958, 32932, 11884, 15000, 0, 58605, 218564), total: 12831451, unit: 256.629, sticker: 190.1408, memo: 85543 },
   B: { qty: 400, lines: LINES(8560000, 50000, 0, 232960, 28820, 10400, 15000, 0, 0, 145364), total: 9042544, unit: 226.0636, sticker: 214 },
@@ -257,4 +276,134 @@ export const cases = [
   { id: 'E5.4', set: 'E5', title: 'CSV escapes = + - @ cells', run: todo('approve then exportCsv with a supplier named "=HYPERLINK(...)"') },
   { id: 'E5.5', set: 'E5', title: 'Audit log shows edits with old and new value, and the approval', run: todo('ledger entries check') },
   { id: 'E5.6', set: 'E5', title: 'Stranger loop under 2 minutes (manual, timed once by Lakshya)', run: todo('record the timed result in reviews/audit') },
+  // E6 Ledger (slice 3, Lakshya "5a"). Designs: reviews/reliability/slice-3.md section 7.
+  { id: 'E6.1', set: 'E6', title: 'SHA-256 matches standard test values and node:crypto', run: (e) => {
+      const V = [['', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'], ['abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+        ['abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq', '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'],
+        ['abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu', 'cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1'],
+        ['a'.repeat(1e6), 'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0'],
+        ['The quick brown fox jumps over the lazy dog', 'd7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592']];
+      for (const [t, h] of V) assert.equal(e.sha256Hex(t), h, `vector of length ${t.length}`);
+      for (let n = 0; n <= 200; n++) assert.equal(e.sha256Hex('a'.repeat(n)), nodeSha('a'.repeat(n)), `a x ${n}`);
+      for (const c of ['é', '€', '\u{1F600}']) for (let n = 0; n <= 70; n++) assert.equal(e.sha256Hex(c.repeat(n)), nodeSha(c.repeat(n)), `${c} x ${n}`);
+      const r = rng(7); const pool = 'aZ09 "\\\n\té€\u{1F600}\u2028{}[]:,';
+      for (let i = 0; i < 200; i++) { let t = ''; const len = Math.floor(r() * 300); for (let j = 0; j < len; j++) t += [...pool][Math.floor(r() * [...pool].length)]; assert.equal(e.sha256Hex(t), nodeSha(t), `random ${i}`); } } },
+  { id: 'E6.2', set: 'E6', title: 'Chain verifies after 1, 2, 50 and 1,000 appends', run: (e) => {
+      const empty = e.createLedger();
+      assert.deepEqual(empty.verify(), { ok: true, length: 0, head: ZERO64 }); assert.equal(empty.head(), ZERO64); assert.deepEqual([...empty.entries()], []); assert.equal(empty.toJsonl(), '');
+      for (const n of [1, 2, 50, 1000]) {
+        const L = fill(e.createLedger(), n); const es = L.entries();
+        assert.deepEqual(L.verify(), { ok: true, length: n, head: L.head() }); assert.equal(es.length, n);
+        es.forEach((x, i) => {
+          assert.equal(x.seq, i); assert.equal(x.v, 1); assert.match(x.hash, /^[0-9a-f]{64}$/);
+          assert.equal(x.prev, i === 0 ? ZERO64 : es[i - 1].hash, `prev ${i}`);
+          if (n === 50) { const { hash, ...rest } = x; assert.equal(hash, nodeSha(e.canonicalJson(rest)), `hash ${i}`); }
+        });
+        assert.equal(L.head(), es.at(-1).hash);
+      } } },
+  { id: 'E6.3', set: 'E6', title: 'Fixed log matches the independent golden head and text', run: (e) => {
+      const g = ledgerGolden(); const AB = 'ab'.repeat(32);
+      const evs = [['INPUT_EDITED', { field: 'fx.CNY', new: 7.3, old: 7.1, scope: 'assumption', target: null }, '2026-12-21T09:00:00Z'],
+        ['INPUT_EDITED', { field: 'incoterm', new: 'CIF', old: 'FOB-ish "sea" a\\b', scope: 'quote', target: 'B' }, '2026-12-21T09:00:00Z'],
+        ['APPROVAL', { acknowledgedFlags: [], awardQuoteId: 'B', outputHash: AB, reasonCode: 'LOWEST_LANDED', reviewer: 'Test Reviewer Zoë € \u{1F600}' }, '2026-12-21T09:05:00Z']];
+      const L = e.createLedger(); for (const [t, p, a] of evs) L.append(t, p, a);
+      assert.equal(L.head(), '2d309d3eee30f4d17f544f14c3d8e884568ba4362a2303fbde3065f6e8eec0f0'); assert.equal(L.head(), g.head); assert.equal(L.toJsonl(), g.jsonl);
+      const R = e.createLedger(); for (const [t, p, a] of evs) R.append(t, Object.fromEntries(Object.entries(p).reverse()), a);
+      assert.equal(R.head(), g.head, 'key order of the input must not matter');
+      const nul = Object.create(null); nul.x = 1;
+      const table = [[{ b: 1, a: 2 }, '{"a":2,"b":1}'], [{ B: 1, a: 2 }, '{"B":1,"a":2}'], [{ 10: 1, 9: 2, a: 3 }, '{"10":1,"9":2,"a":3}'],
+        [{ '\uFFFF': 1, '\u{1F600}': 2 }, '{"\u{1F600}":2,"\uFFFF":1}'], [[1, [2, [3]], null], '[1,[2,[3]],null]'],
+        [-0, '0'], [1e21, '1e+21'], [5e-324, '5e-324'], [0.1 + 0.2, '0.30000000000000004'], [nul, '{"x":1}'], ['a\u2028b', '"a\u2028b"']];
+      for (const [x, t] of table) assert.equal(e.canonicalJson(x), t);
+      assert.notEqual(e.canonicalJson({ e: 'é' }), e.canonicalJson({ e: 'é' }));
+      for (const x of [{ a: undefined }, [undefined], NaN, Infinity, 1n, '\uD800', new Date(0), [, 1], () => 1]) assert.throws(() => e.canonicalJson(x)); } },
+  { id: 'E6.4', set: 'E6', title: 'Tampering is caught at the right line with the right reason', run: (e) => {
+      const L = fill(e.createLedger(), 5, 10); const text = L.toJsonl(); const head = L.head();
+      const lines = text.slice(0, -1).split('\n'); const P = (i) => JSON.parse(lines[i]);
+      const C = (o) => e.canonicalJson(o); const join = (ls) => ls.join('\n') + '\n';
+      assert.deepEqual(e.verifyJsonl(text, head), { ok: true, length: 5, head });
+      const at = (f) => { const ls = [...lines]; f(ls); return e.verifyJsonl(join(ls)); };
+      assert.deepEqual(at((ls) => { const o = P(2); o.payload = { ...o.payload, new: 99 }; ls[2] = C(o); }), bad(2, 'BAD_HASH'));
+      assert.deepEqual(at((ls) => { const o = P(2); o.hash = (o.hash[0] === 'a' ? 'b' : 'a') + o.hash.slice(1); ls[2] = C(o); }), bad(2, 'BAD_HASH'));
+      assert.deepEqual(at((ls) => { const o = P(2); o.at = atS(21); ls[2] = C(o); }), bad(2, 'BAD_HASH'));
+      assert.deepEqual(at((ls) => { [ls[1], ls[2]] = [ls[2], ls[1]]; }), bad(1, 'BAD_SEQ'));
+      assert.deepEqual(at((ls) => { ls.splice(2, 1); }), bad(2, 'BAD_SEQ'));
+      assert.deepEqual(at((ls) => { ls.splice(2, 0, ls[1]); }), bad(2, 'BAD_SEQ'));
+      assert.deepEqual(at((ls) => { ls.splice(0, 1); }), bad(0, 'BAD_SEQ'));
+      assert.deepEqual(at((ls) => { const o = P(2); o.payload = { ...o.payload, new: 99 }; ls[2] = C(rehash(e, o)); }), bad(3, 'BAD_PREV'));
+      assert.deepEqual(L.verify(), { ok: true, length: 5, head }); } },
+  { id: 'E6.5', set: 'E6', title: 'Entries are frozen; the ledger has no update or delete', run: (e) => {
+      const L = e.createLedger();
+      assert.deepEqual(Reflect.ownKeys(L).sort(), ['append', 'entries', 'head', 'toJsonl', 'verify']);
+      assert.ok([Object.prototype, null].includes(Object.getPrototypeOf(L))); assert.ok(Object.isFrozen(L));
+      const p = VALID.APPROVAL(); const got = L.append('APPROVAL', p, atS(0));
+      p.reviewer = 'Changed'; p.acknowledgedFlags.push('LATE RISK');
+      const x = L.entries()[0];
+      assert.equal(got, x); assert.equal(x.payload.reviewer, 'Test Reviewer'); assert.deepEqual([...x.payload.acknowledgedFlags], ['EXPIRED']);
+      for (const o of [x, x.payload, x.payload.acknowledgedFlags, L.entries()]) assert.ok(Object.isFrozen(o));
+      assert.throws(() => L.entries().push(x)); assert.equal(L.entries().length, 1);
+      assert.throws(() => { x.payload.reviewer = 'Z'; }); assert.equal(L.verify().ok, true); } },
+  { id: 'E6.6', set: 'E6', title: 'Bad appends are refused with a code and leave the ledger unchanged', run: (e) => {
+      const L = fill(e.createLedger(), 2); let calls = 0;
+      const tryAll = (code, type, make, ...rest) => { const a = rest.length ? rest[0] : atS(5); const n = L.entries().length, h = L.head(); refuses(() => L.append(type, make(), a), code); assert.equal(L.entries().length, n); assert.equal(L.head(), h); };
+      for (const t of ['NOPE', 'toString', '__proto__', 'input_edited', undefined]) tryAll('UNKNOWN_EVENT_TYPE', t, VALID.INPUT_EDITED);
+      const ed = (f) => () => { const p = VALID.INPUT_EDITED(); f(p); return p; };
+      const cr = (f) => () => { const p = VALID.COMPARE_RUN(); f(p); return p; };
+      const badPayloads = [() => null, () => [], () => 'x', ed((p) => delete p.old), ed((p) => { p.note = 'x'; }), cr((p) => { p.flagCount = '6'; }), cr((p) => { p.flagCount = -0; }),
+        ed((p) => { p.old = NaN; }), ed((p) => { p.old = Infinity; }), ed((p) => { p.old = -0; }), ed((p) => { p.old = undefined; }), ed((p) => { p.old = '\uD800'; }),
+        () => JSON.parse('{"__proto__":1,"scope":"assumption","target":null,"field":"fx.CNY","old":7.1,"new":7.2}'), ed((p) => { p.constructor = 1; }),
+        ed((p) => { p.old = 'x'.repeat(121); }), cr((p) => { p.rankedIds = ['A', , 'C']; }), cr((p) => { p.rankedIds.extra = 1; }), cr((p) => { p.rankedIds = ['A', 'A']; }),
+        ed((p) => { Object.defineProperty(p, 'old', { get() { calls++; return 7.1; }, enumerable: true }); }),
+        () => new Proxy(VALID.INPUT_EDITED(), { ownKeys() { throw new Error('trap'); }, getOwnPropertyDescriptor() { throw new Error('trap'); }, get() { throw new Error('trap'); }, getPrototypeOf() { throw new Error('trap'); } }),
+        ed((p) => { p.old = new Date(0); }), ed((p) => { p.old = { a: 1 }; }), ed((p) => { p.scope = 'rfq'; p.target = 'B'; }), ed((p) => { p.scope = 'quote'; p.target = null; })];
+      for (const mk of badPayloads) tryAll('BAD_PAYLOAD', [5, 6, 15, 16, 17].map((i) => badPayloads[i]).includes(mk) ? 'COMPARE_RUN' : 'INPUT_EDITED', mk);
+      assert.equal(calls, 0, 'a getter was run');
+      L.append('INPUT_EDITED', ed((p) => { p.old = 'x'.repeat(120); })(), atS(2));
+      for (const a of ['2026-02-29T00:00:00Z', '2026-12-21T24:00:00Z', '2026-12-21T23:59:60Z', '2026-12-21T09:00:00.000Z', '2026-12-21 09:00:00Z', '2026-12-21T09:00:00+00:00', 0, new Date(0), undefined, atS(1)]) tryAll('BAD_TIME', 'INPUT_EDITED', VALID.INPUT_EDITED, a);
+      for (const [t, mk] of Object.entries(VALID)) { const x = L.append(t, mk(), atS(2)); assert.equal(x.seq, L.entries().length - 1); }
+      L.append('INPUT_EDITED', VALID.INPUT_EDITED(), '2028-02-29T00:00:00Z'); assert.equal(L.verify().ok, true);
+      const F = fill(e.createLedger(), 10000, 0); const h = F.head();
+      refuses(() => F.append('INPUT_EDITED', edit(1), atS(0)), 'LEDGER_FULL'); assert.equal(F.entries().length, 10000); assert.equal(F.head(), h); } },
+  { id: 'E6.7', set: 'E6', title: 'Privacy: only the reviewer name, 1 to 80 characters, no extra fields', run: (e) => {
+      const L = e.createLedger(); const ap = (f) => { const p = VALID.APPROVAL(); f(p); return p; };
+      for (const k of ['email', 'note', 'comment', 'ip']) refuses(() => L.append('APPROVAL', ap((p) => { p[k] = 'x'; }), atS(0)), 'BAD_PAYLOAD');
+      const long = 'Q'.repeat(81);
+      assert.throws(() => L.append('APPROVAL', ap((p) => { p.reviewer = long; }), atS(0)), (err) => err.name === 'Refusal' && err.code === 'BAD_PAYLOAD' && !err.message.includes(long));
+      for (const r of ['', '   ', 'a\nb', 'a\tb', 'a\u0000b', 'a\u007Fb', 'a\u0085b', 'a\u2028b', 'a\u2029b', 'a\u202Eb', 'a\u2066b', 7, null]) refuses(() => L.append('APPROVAL', ap((p) => { p.reviewer = r; }), atS(0)), 'BAD_PAYLOAD');
+      for (const t of Object.keys(VALID).filter((t) => t !== 'APPROVAL')) refuses(() => L.append(t, { ...VALID[t](), reviewer: 'X' }, atS(0)), 'BAD_PAYLOAD');
+      assert.equal(L.entries().length, 0);
+      L.append('APPROVAL', ap((p) => { p.reviewer = 'R'.repeat(80); }), atS(0)); assert.equal(L.entries().length, 1); } },
+  { id: 'E6.8', set: 'E6', title: 'Downloaded text reads back; reformatted lines fail; bad input never throws', run: (e) => {
+      const L = e.createLedger();
+      for (const [i, v] of [1e21, 5e-324, 0.1 + 0.2, 'café', 7.1].entries()) L.append('INPUT_EDITED', { scope: 'quote', target: 'A', field: 'note' + i, old: v, new: 1 }, atS(i));
+      const t = L.toJsonl(); const head = L.head(); const ls = t.slice(0, -1).split('\n');
+      assert.deepEqual(e.verifyJsonl(t, head), { ok: true, length: 5, head });
+      [1e21, 5e-324, 0.1 + 0.2].forEach((v, i) => assert.ok(Object.is(JSON.parse(ls[i]).payload.old, v)));
+      const sub = (i, f) => { const c = [...ls]; c[i] = f(c[i]); return c.join('\n') + '\n'; };
+      const cases = [[sub(1, (l) => l.replace('":', '": ')), 1, 'NOT_CANONICAL'], [sub(1, (l) => { const o = JSON.parse(l); const { v, ...r } = o; return JSON.stringify({ v, ...r }); }), 1, 'NOT_CANONICAL'],
+        [t.replace(/\n/g, '\r\n'), 0, 'NOT_CANONICAL'], [t + '\n', 5, 'BAD_LINE'], [t.slice(0, -1), 4, 'BAD_LINE'], ['\uFEFF' + t, 0, 'BAD_LINE'],
+        [sub(2, (l) => l.replace('{"at"', '{"v":1,"at"')), 2, 'NOT_CANONICAL'], [sub(4, (l) => l.replace('"old":7.1', '"old":7.10')), 4, 'NOT_CANONICAL'],
+        [sub(0, (l) => l.replace('"seq":0', '"seq":-0')), 0, 'NOT_CANONICAL'], [sub(3, (l) => l.replace('café', 'caf\\u00e9')), 3, 'NOT_CANONICAL']];
+      for (const [txt, at, why] of cases) assert.deepEqual(e.verifyJsonl(txt), bad(at, why), `${why} at ${at}`);
+      for (const x of [null, 42, {}, undefined]) assert.deepEqual(e.verifyJsonl(x), bad(null, 'BAD_INPUT'));
+      const t0 = performance.now(); const r = e.verifyJsonl('x'.repeat(5e6)); assert.equal(r.ok, false); assert.ok(performance.now() - t0 < 1000, 'slow on a large line');
+      assert.deepEqual(e.verifyJsonl(''), { ok: true, length: 0, head: ZERO64 }); } },
+  { id: 'E6.9', set: 'E6', title: 'Known limit: truncation passes without the head, fails with it', run: (e) => {
+      const L = fill(e.createLedger(), 5, 10); const t = L.toJsonl(); const head = L.head(); const ls = t.slice(0, -1).split('\n');
+      const cut = ls.slice(0, 4).join('\n') + '\n';
+      assert.equal(e.verifyJsonl(cut).ok, true); assert.equal(e.verifyJsonl(cut).length, 4); assert.deepEqual(e.verifyJsonl(cut, head), bad(4, 'HEAD_MISMATCH'));
+      const os = ls.map((l) => JSON.parse(l)); os[2].payload = { ...os[2].payload, new: 99 };
+      for (let i = 2; i < 5; i++) { if (i > 2) os[i].prev = os[i - 1].hash; os[i] = rehash(e, os[i]); }
+      const rw = os.map((o) => e.canonicalJson(o)).join('\n') + '\n';
+      assert.equal(e.verifyJsonl(rw).ok, true); assert.deepEqual(e.verifyJsonl(rw, head), bad(5, 'HEAD_MISMATCH'));
+      for (const h of ['abc', head.toUpperCase(), 5]) assert.deepEqual(e.verifyJsonl(t, h), bad(null, 'BAD_EXPECTED_HEAD')); } },
+  { id: 'E6.10', set: 'E6', title: 'Ledger is independent of compare() and of other ledgers; no clock', run: (e, s) => {
+      const out1 = e.compare(s.rfq, s.quotes, s.assumptions); const h1 = e.sha256Hex(e.canonicalJson(out1));
+      const L1 = fill(e.createLedger(), 1000); const L2 = fill(e.createLedger(), 10); const L2head = L2.head();
+      const out2 = e.compare(s.rfq, s.quotes, s.assumptions);
+      assert.deepEqual(JSON.parse(JSON.stringify(out2)), JSON.parse(JSON.stringify(out1))); assert.equal(e.sha256Hex(e.canonicalJson(out2)), h1);
+      L1.append('INPUT_EDITED', edit(1), atS(2000)); assert.equal(L2.entries().length, 10); assert.equal(L2.head(), L2head);
+      const src = readFileSync(new URL('../src/engine/index.mjs', import.meta.url), 'utf8');
+      assert.ok(!/Date\.now\s*\(|new\s+Date\s*\(|performance\.now|Math\.random|crypto\./.test(src), 'engine reads a clock or random source');
+      for (const m of src.matchAll(/from\s+['"]([^'"]+)['"]|import\s*\(/g)) assert.ok(m[1]?.startsWith('./'), `engine imports ${m[1] ?? 'dynamically'}`); } },
 ];

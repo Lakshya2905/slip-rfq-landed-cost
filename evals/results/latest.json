@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-18T21:05:49.976Z",
-  "commit": "0ee85cb",
+  "date": "2026-12-18T22:09:45.268Z",
+  "commit": "317596e",
   "strict": false,
   "summary": {
     "E1": {
@@ -27,6 +27,11 @@
       "passed": 0,
       "total": 6,
       "floor": 6
+    },
+    "E6": {
+      "passed": 10,
+      "total": 10,
+      "floor": 10
     }
   },
   "results": [
@@ -329,6 +334,66 @@
       "title": "Stranger loop under 2 minutes (manual, timed once by Lakshya)",
       "pass": false,
       "why": "TODO: record the timed result in reviews/audit"
+    },
+    {
+      "id": "E6.1",
+      "set": "E6",
+      "title": "SHA-256 matches standard test values and node:crypto",
+      "pass": true
+    },
+    {
+      "id": "E6.2",
+      "set": "E6",
+      "title": "Chain verifies after 1, 2, 50 and 1,000 appends",
+      "pass": true
+    },
+    {
+      "id": "E6.3",
+      "set": "E6",
+      "title": "Fixed log matches the independent golden head and text",
+      "pass": true
+    },
+    {
+      "id": "E6.4",
+      "set": "E6",
+      "title": "Tampering is caught at the right line with the right reason",
+      "pass": true
+    },
+    {
+      "id": "E6.5",
+      "set": "E6",
+      "title": "Entries are frozen; the ledger has no update or delete",
+      "pass": true
+    },
+    {
+      "id": "E6.6",
+      "set": "E6",
+      "title": "Bad appends are refused with a code and leave the ledger unchanged",
+      "pass": true
+    },
+    {
+      "id": "E6.7",
+      "set": "E6",
+      "title": "Privacy: only the reviewer name, 1 to 80 characters, no extra fields",
+      "pass": true
+    },
+    {
+      "id": "E6.8",
+      "set": "E6",
+      "title": "Downloaded text reads back; reformatted lines fail; bad input never throws",
+      "pass": true
+    },
+    {
+      "id": "E6.9",
+      "set": "E6",
+      "title": "Known limit: truncation passes without the head, fails with it",
+      "pass": true
+    },
+    {
+      "id": "E6.10",
+      "set": "E6",
+      "title": "Ledger is independent of compare() and of other ledgers; no clock",
+      "pass": true
     }
   ]
 }

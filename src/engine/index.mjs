@@ -328,5 +328,201 @@ export function exportCsv(approvedComparison) {
   throw new NotImplemented('exportCsv', 6);
 }
 
-/** Slice 3. Append-only ledger: append(event) and entries() only; no update, no delete. */
-export function createLedger() { throw new NotImplemented('createLedger', 3); }
+// ---------- Slice 3: append-only, hash-chained ledger (spec section 11, slice 3 rules and format detail) ----------
+
+// SHA-256 (FIPS 180-4) over the UTF-8 bytes of a string. Plain synchronous JS so Node and the browser match.
+const K256 = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+  0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+export function sha256Hex(text) {
+  if (typeof text !== 'string' || !text.isWellFormed()) throw new TypeError('sha256Hex needs well-formed text');
+  const bytes = new TextEncoder().encode(text);
+  const len = bytes.length, total = Math.ceil((len + 9) / 64) * 64;
+  const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
+  const bits = len * 8; const dv = new DataView(m.buffer);
+  dv.setUint32(total - 8, Math.floor(bits / 2 ** 32)); dv.setUint32(total - 4, bits >>> 0);
+  const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const W = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+      const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K256[i] + W[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  }
+  return [...H].map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+// Canonical JSON (RFC 8785 style): keys sorted by UTF-16 code units, no whitespace, -0 written as 0.
+// Refuses undefined, non-finite numbers, lone surrogates, sparse arrays and anything but plain objects and arrays.
+const plainProto = (o) => { const p = Object.getPrototypeOf(o); return p === Object.prototype || p === null; };
+export function canonicalJson(x, depth = 0) {
+  if (depth > 32) throw new TypeError('too deep');
+  if (x === null || x === true || x === false) return String(x);
+  if (typeof x === 'number') { if (!Number.isFinite(x)) throw new TypeError('number must be finite'); return JSON.stringify(x); }
+  if (typeof x === 'string') { if (!x.isWellFormed()) throw new TypeError('lone surrogate'); return JSON.stringify(x); }
+  if (typeof x !== 'object') throw new TypeError(`cannot hash a ${typeof x}`);
+  if (Array.isArray(x)) {
+    if (Object.getPrototypeOf(x) !== Array.prototype) throw new TypeError('odd array');
+    const keys = Reflect.ownKeys(x);
+    if (keys.length !== x.length + 1) throw new TypeError('sparse or extra keys in array');
+    const out = [];
+    for (let i = 0; i < x.length; i++) { const d = Object.getOwnPropertyDescriptor(x, i); if (!d || !('value' in d)) throw new TypeError('sparse array'); out.push(canonicalJson(d.value, depth + 1)); }
+    return `[${out.join(',')}]`;
+  }
+  if (!plainProto(x)) throw new TypeError('only plain objects');
+  const keys = Reflect.ownKeys(x);
+  const parts = [];
+  for (const k of keys) {
+    if (typeof k !== 'string' || !k.isWellFormed()) throw new TypeError('bad key');
+    const d = Object.getOwnPropertyDescriptor(x, k);
+    if (!('value' in d) || !d.enumerable) throw new TypeError('accessor or hidden key');
+    parts.push([k, canonicalJson(d.value, depth + 1)]);
+  }
+  parts.sort((p1, p2) => (p1[0] < p2[0] ? -1 : 1)); // code-unit order, never localeCompare
+  return `{${parts.map(([k, v]) => `${JSON.stringify(k)}:${v}`).join(',')}}`;
+}
+
+// Payload schemas (reliability slice-3 item 5). Every field required, no others; refusals name the field, never the value.
+const FORBIDDEN_CHARS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
+const FLAG_NAMES = new Set(['DDP CHECK', 'EXCESS MOQ', 'FX EXPOSURE', 'USMCA CHECK', 'MODE MISMATCH', 'INPUT CONFLICT', 'VALIDITY UNKNOWN', 'EXPIRED', 'LATE RISK']);
+const str = (max, min = 0) => (v) => typeof v === 'string' && v.length >= min && v.length <= max && v.isWellFormed() && !FORBIDDEN_CHARS.test(v);
+const T = {
+  text120: str(120), id: str(40, 1),
+  reviewer: (v) => str(80, 1)(v) && v.trim() !== '',
+  path: (v) => typeof v === 'string' && v.length <= 80 && /^[A-Za-z][A-Za-z0-9]{0,39}(\.[A-Za-z0-9]{1,40}){0,3}$/.test(v),
+  hash64: (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v),
+  count: (v) => Number.isSafeInteger(v) && !Object.is(v, -0) && v >= 0 && v <= BIG,
+  reasonCode: (v) => typeof v === 'string' && /^[A-Z_]{1,40}$/.test(v),
+  flagName: (v) => FLAG_NAMES.has(v),
+};
+T.scalar = (v) => v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v) && !Object.is(v, -0)) || T.text120(v);
+const oneOf = (...xs) => (v) => xs.includes(v);
+const list = (t, max) => ({ list: t, max });
+const SCHEMAS = Object.assign(Object.create(null), {
+  INPUT_EDITED: { scope: oneOf('quote', 'rfq', 'assumption'), target: (v, p) => (p.scope === 'quote' ? T.id(v) : v === null), field: T.path, old: T.scalar, new: T.scalar },
+  COMPARE_RUN: { inputsHash: T.hash64, outputHash: T.hash64, rankedIds: list(T.id, 1000), flagCount: T.count },
+  FLAG_ACKNOWLEDGED: { quoteId: T.id, flag: T.flagName },
+  APPROVAL: { reviewer: T.reviewer, reasonCode: T.reasonCode, awardQuoteId: T.id, acknowledgedFlags: list(T.flagName, 9), outputHash: T.hash64 },
+  EXPORT: { format: oneOf('csv', 'summary', 'dry-run'), approvalSeq: (v) => T.count(v) && v < 10_000, rowCount: T.count, fileHash: T.hash64 },
+  OVERRIDE: { quoteId: T.id, field: T.path, old: T.scalar, new: T.scalar, reasonCode: T.reasonCode },
+});
+const LEDGER_MAX = 10_000, LINE_MAX = 65_536, ZERO_HASH = '0'.repeat(64), FORMAT_V = 1;
+const ENTRY_KEYS = ['at', 'hash', 'payload', 'prev', 'seq', 'type', 'v'];
+
+// Read a value once through its descriptor (getters never run). Returns { ok, value }.
+const readData = (o, k) => { const d = Object.getOwnPropertyDescriptor(o, k); return d && 'value' in d && d.enumerable ? { ok: true, value: d.value } : { ok: false }; };
+// Check a payload against its schema and return a fresh frozen copy, or null. Never throws (a Proxy trap becomes null).
+function cleanPayload(type, payload) {
+  try {
+    const schema = SCHEMAS[type];
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload) || !plainProto(payload)) return null;
+    const keys = Reflect.ownKeys(payload); const want = Object.keys(schema);
+    if (keys.length !== want.length || !keys.every((k) => typeof k === 'string' && Object.hasOwn(schema, k))) return null;
+    const raw = {};
+    for (const k of want) { const r = readData(payload, k); if (!r.ok) return null; raw[k] = r.value; }
+    const out = {};
+    for (const k of want) {
+      const rule = schema[k], v = raw[k];
+      if (typeof rule === 'function') { if (!rule(v, raw)) return null; out[k] = v; continue; }
+      if (!Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype || v.length > rule.max) return null;
+      if (Reflect.ownKeys(v).length !== v.length + 1) return null;
+      const items = [];
+      for (let i = 0; i < v.length; i++) { const r = readData(v, i); if (!r.ok || !rule.list(r.value)) return null; items.push(r.value); }
+      if (new Set(items).size !== items.length) return null;
+      out[k] = Object.freeze(items);
+    }
+    return Object.freeze(out);
+  } catch { return null; }
+}
+// Time: caller-supplied UTC whole seconds, YYYY-MM-DDTHH:MM:SSZ. The engine never reads the clock.
+function validAt(at) {
+  const m = typeof at === 'string' && /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/.exec(at);
+  return !!m && dayNumber(m[1]) !== null && Number(m[2]) <= 23 && Number(m[3]) <= 59 && Number(m[4]) <= 59;
+}
+const entryHash = (e) => sha256Hex(canonicalJson({ v: e.v, seq: e.seq, at: e.at, type: e.type, payload: e.payload, prev: e.prev }));
+
+// One check core for verify() and verifyJsonl(). Stops at the first bad line. Never throws.
+function verifyLines(lines, expectedHead) {
+  try {
+    let prev = ZERO_HASH, lastAt = null;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.length > LINE_MAX) return { ok: false, badSeq: i, reason: 'BAD_LINE' };
+      let o; try { o = JSON.parse(line); } catch { return { ok: false, badSeq: i, reason: 'BAD_LINE' }; }
+      if (o === null || typeof o !== 'object' || Array.isArray(o)) return { ok: false, badSeq: i, reason: 'BAD_LINE' };
+      let canon; try { canon = canonicalJson(o); } catch { canon = null; }
+      if (canon !== line) return { ok: false, badSeq: i, reason: 'NOT_CANONICAL' };
+      const keys = Object.keys(o).sort();
+      if (keys.length !== ENTRY_KEYS.length || keys.some((k, j) => k !== ENTRY_KEYS[j])) return { ok: false, badSeq: i, reason: 'BAD_SHAPE' };
+      if (o.v !== FORMAT_V) return { ok: false, badSeq: i, reason: 'BAD_VERSION' };
+      if (o.seq !== i) return { ok: false, badSeq: i, reason: 'BAD_SEQ' };
+      if (o.prev !== prev) return { ok: false, badSeq: i, reason: 'BAD_PREV' };
+      if (!T.hash64(o.hash) || o.hash !== entryHash(o)) return { ok: false, badSeq: i, reason: 'BAD_HASH' };
+      if (typeof o.type !== 'string' || !Object.hasOwn(SCHEMAS, o.type)) return { ok: false, badSeq: i, reason: 'BAD_TYPE' };
+      if (!cleanPayload(o.type, o.payload)) return { ok: false, badSeq: i, reason: 'BAD_PAYLOAD' };
+      if (!validAt(o.at) || (lastAt !== null && o.at < lastAt)) return { ok: false, badSeq: i, reason: 'BAD_TIME' };
+      prev = o.hash; lastAt = o.at;
+    }
+    if (expectedHead !== undefined) {
+      if (!T.hash64(expectedHead)) return { ok: false, badSeq: null, reason: 'BAD_EXPECTED_HEAD' };
+      if (expectedHead !== prev) return { ok: false, badSeq: lines.length, reason: 'HEAD_MISMATCH' };
+    }
+    return { ok: true, length: lines.length, head: prev };
+  } catch { return { ok: false, badSeq: null, reason: 'BAD_INPUT' }; }
+}
+
+/** Check a downloaded ledger file (JSON Lines). Pass the full 64-character head to catch entries cut off the end. Never throws. */
+export function verifyJsonl(text, expectedHead) {
+  try {
+    if (typeof text !== 'string') return { ok: false, badSeq: null, reason: 'BAD_INPUT' };
+    if (text === '') return verifyLines([], expectedHead);
+    if (text.length > LEDGER_MAX * (LINE_MAX + 1)) return { ok: false, badSeq: null, reason: 'TOO_LARGE' };
+    const lines = text.split('\n');
+    if (lines.length - 1 > LEDGER_MAX) return { ok: false, badSeq: null, reason: 'TOO_LARGE' };
+    if (lines.at(-1) !== '') return { ok: false, badSeq: lines.length - 1, reason: 'BAD_LINE' };
+    lines.pop();
+    return verifyLines(lines, expectedHead);
+  } catch { return { ok: false, badSeq: null, reason: 'BAD_INPUT' }; }
+}
+
+const LEDGERS = new WeakSet(); // only createLedger() output (slice 6 refuses a fake ledger)
+
+/** Append-only ledger. append(type, payload, at) returns the frozen entry; no update, delete or clear. */
+export function createLedger() {
+  const list = []; const lines = []; let head = ZERO_HASH, lastAt = null;
+  const ledger = Object.freeze({
+    append(type, payload, at) {
+      if (list.length >= LEDGER_MAX) throw new Refusal('LEDGER_FULL', `the ledger holds at most ${LEDGER_MAX} events`);
+      if (typeof type !== 'string' || !Object.hasOwn(SCHEMAS, type)) throw new Refusal('UNKNOWN_EVENT_TYPE', 'not a known event type');
+      const clean = cleanPayload(type, payload);
+      if (!clean) throw new Refusal('BAD_PAYLOAD', `payload does not match the ${type} fields`);
+      if (!validAt(at) || (lastAt !== null && at < lastAt)) throw new Refusal('BAD_TIME', 'time must be YYYY-MM-DDTHH:MM:SSZ and not earlier than the last event');
+      const body = { v: FORMAT_V, seq: list.length, at, type, payload: clean, prev: head };
+      const entry = Object.freeze({ ...body, hash: sha256Hex(canonicalJson(body)) });
+      const line = canonicalJson(entry);
+      if (line.length > LINE_MAX) throw new Refusal('BAD_PAYLOAD', 'entry is too long');
+      list.push(entry); lines.push(line); head = entry.hash; lastAt = at;
+      return entry;
+    },
+    entries: () => Object.freeze(list.slice()),
+    head: () => head,
+    toJsonl: () => lines.map((l) => l + '\n').join(''),
+    verify: () => verifyLines(lines, head),
+  });
+  LEDGERS.add(ledger);
+  return ledger;
+}
