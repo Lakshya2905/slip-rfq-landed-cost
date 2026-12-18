@@ -251,7 +251,7 @@ Builder choices recorded:
 
 ## Builder response (2026-12-18)
 - N1: T.count now refuses -0, so flagCount, approvalSeq and rowCount cannot store -0; E6.6 gained the input flagCount -0; the -0 check in verify that could never fire is removed. This matches the approved checkpoint rule (-0 refused in payloads). Harness after: E6 10/10.
-- N2: the verify codes BAD_INPUT and TOO_LARGE are missing from the spec list; asked Lakshya in chat to add them (specs/ is frozen).
+- N2: BAD_INPUT and TOO_LARGE added to the spec code list (Lakshya, "Yes, add them").
 - N3: PROJECT_MEMORY.md current state, decisions log and next steps updated (W1 and LOW-1 listed for slice 6).
 - N4: the .vercel line in .gitignore came from `vercel link` (a .vercel folder was created at 16:22); kept, folder not committed; recorded in the decisions log.
 - N5: model lines added to the checkpoint and security headers; "(empty)" removed.
