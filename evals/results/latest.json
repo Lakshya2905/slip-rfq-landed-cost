@@ -1,37 +1,56 @@
 {
-  "date": "2026-12-18T22:09:45.268Z",
-  "commit": "317596e",
+  "date": "2026-12-18T23:08:27.273Z",
+  "commit": "c373257",
   "strict": false,
   "summary": {
     "E1": {
       "passed": 15,
       "total": 15,
-      "floor": 15
+      "floor": 15,
+      "direct": 15,
+      "pipeline": 15
     },
     "E2": {
       "passed": 15,
       "total": 15,
-      "floor": 15
+      "floor": 15,
+      "direct": 15,
+      "pipeline": 15
     },
     "E3": {
       "passed": 8,
       "total": 8,
-      "floor": 8
+      "floor": 8,
+      "direct": 8,
+      "pipeline": 8
     },
     "E4": {
       "passed": 5,
       "total": 5,
-      "floor": 5
+      "floor": 5,
+      "direct": 5,
+      "pipeline": 5
     },
     "E5": {
       "passed": 0,
       "total": 6,
-      "floor": 6
+      "floor": 6,
+      "direct": 0,
+      "pipeline": null
     },
     "E6": {
       "passed": 10,
       "total": 10,
-      "floor": 10
+      "floor": 10,
+      "direct": 10,
+      "pipeline": null
+    },
+    "E7": {
+      "passed": 8,
+      "total": 8,
+      "floor": 8,
+      "direct": 8,
+      "pipeline": null
     }
   },
   "results": [
@@ -39,361 +58,562 @@
       "id": "E1.1",
       "set": "E1",
       "title": "Quote A landed unit cost matches hand calc",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.2",
       "set": "E1",
       "title": "Quote B landed unit cost matches hand calc",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.3",
       "set": "E1",
       "title": "Quote C landed unit cost matches hand calc",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.4",
       "set": "E1",
       "title": "Quote D landed unit cost matches hand calc",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.5",
       "set": "E1",
       "title": "Order qty on a break boundary uses the lower price",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.6",
       "set": "E1",
       "title": "Pack multiple rounding: need 400, pack 48, order 432",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.7",
       "set": "E1",
       "title": "MPF clamps to the minimum on a small shipment",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.8",
       "set": "E1",
       "title": "MPF clamps to the maximum on a large shipment",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.9",
       "set": "E1",
       "title": "HMF applies to ocean, not truck",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.10",
       "set": "E1",
       "title": "Tooling amortized over the stated quantity",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.11",
       "set": "E1",
       "title": "EXW quote: origin, main and destination freight",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.12",
       "set": "E1",
       "title": "CIP quote: no insurance, customs value deducts freight in the price",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.13",
       "set": "E1",
       "title": "DAP quote with tooling: no freight or insurance, tooling in customs value",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.14",
       "set": "E1",
       "title": "Air quote: no HMF, short transit",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E1.15",
       "set": "E1",
       "title": "Every line shows its formula; quote A duty formula matches the hand calc",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.1",
       "set": "E2",
       "title": "Blank duty rate on non-DDP, non-USMCA quote: abstain",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.2",
       "set": "E2",
       "title": "DDP quote: no freight or duty added, DDP CHECK flag",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.3",
       "set": "E2",
       "title": "MOQ 5x need: costed at MOQ, EXCESS MOQ flag",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.4",
       "set": "E2",
       "title": "Expired quote: EXPIRED flag and export blocked until acknowledged",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.5",
       "set": "E2",
       "title": "Lead plus transit past need-by: LATE RISK",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.6",
       "set": "E2",
       "title": "Blank currency: abstain, never assume USD",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.7",
       "set": "E2",
       "title": "Unknown Incoterm: abstain",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.8",
       "set": "E2",
       "title": "Zero or negative price: abstain with a validation flag",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.9",
       "set": "E2",
       "title": "Only one valid quote: SINGLE VALID QUOTE flag",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.10",
       "set": "E2",
       "title": "Export before approval: engine refuses",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.11",
       "set": "E2",
       "title": "Deduction above goods value: customs value below 0 abstains",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.12",
       "set": "E2",
       "title": "Values the Incoterm ignores (FOB deduction, DDP duty rate): INPUT CONFLICT, cost unchanged",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.13",
       "set": "E2",
       "title": "Odd currency abstains and is never echoed",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.14",
       "set": "E2",
       "title": "Unknown freight key abstains and is never echoed",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E2.15",
       "set": "E2",
       "title": "USMCA ticked: USMCA CHECK flag, numbers unchanged",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.1",
       "set": "E3",
       "title": "Landed unit cost never below USD unit price",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.4",
       "set": "E3",
       "title": "Every line item carries provenance",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.5",
       "set": "E3",
       "title": "Line items sum to total within one cent",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.6",
       "set": "E3",
       "title": "No NaN, Infinity or negative outputs",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.2",
       "set": "E3",
       "title": "Raising any cost input never lowers landed cost",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.8",
       "set": "E3",
       "title": "Dates change flags only: totals and ranks equal for any decision date",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.3",
       "set": "E3",
       "title": "Changing one quote never changes another",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E3.7",
       "set": "E3",
       "title": "Engine matches an independent exact calculator to the cent on 200 generated quotes",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E4.1",
       "set": "E4",
       "title": "Planted insight: A is #1 on sticker, not #1 on landed",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E4.2",
       "set": "E4",
       "title": "FX 7.10 to 7.30 changes only quote A",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E4.3",
       "set": "E4",
       "title": "Removing Section 301 flips ranking as hand-predicted",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E4.4",
       "set": "E4",
       "title": "Abstained quotes never ranked",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E4.5",
       "set": "E4",
       "title": "Ties shown as ties",
-      "pass": true
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
     },
     {
       "id": "E5.1",
       "set": "E5",
       "title": "Banner visible on load",
       "pass": false,
-      "why": "TODO: DOM check of public/index.html banner text"
+      "why": "TODO: DOM check of public/index.html banner text",
+      "directPass": false
     },
     {
       "id": "E5.2",
       "set": "E5",
       "title": "Every page number matches engine output",
       "pass": false,
-      "why": "TODO: DOM vs results/latest.json"
+      "why": "TODO: DOM vs results/latest.json",
+      "directPass": false
     },
     {
       "id": "E5.3",
       "set": "E5",
       "title": "Export disabled before approval, enabled after",
       "pass": false,
-      "why": "TODO: UI state check"
+      "why": "TODO: UI state check",
+      "directPass": false
     },
     {
       "id": "E5.4",
       "set": "E5",
       "title": "CSV escapes = + - @ cells",
       "pass": false,
-      "why": "TODO: approve then exportCsv with a supplier named \"=HYPERLINK(...)\""
+      "why": "TODO: approve then exportCsv with a supplier named \"=HYPERLINK(...)\"",
+      "directPass": false
     },
     {
       "id": "E5.5",
       "set": "E5",
       "title": "Audit log shows edits with old and new value, and the approval",
       "pass": false,
-      "why": "TODO: ledger entries check"
+      "why": "TODO: ledger entries check",
+      "directPass": false
     },
     {
       "id": "E5.6",
       "set": "E5",
       "title": "Stranger loop under 2 minutes (manual, timed once by Lakshya)",
       "pass": false,
-      "why": "TODO: record the timed result in reviews/audit"
+      "why": "TODO: record the timed result in reviews/audit",
+      "directPass": false
     },
     {
       "id": "E6.1",
       "set": "E6",
       "title": "SHA-256 matches standard test values and node:crypto",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.2",
       "set": "E6",
       "title": "Chain verifies after 1, 2, 50 and 1,000 appends",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.3",
       "set": "E6",
       "title": "Fixed log matches the independent golden head and text",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.4",
       "set": "E6",
       "title": "Tampering is caught at the right line with the right reason",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.5",
       "set": "E6",
       "title": "Entries are frozen; the ledger has no update or delete",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.6",
       "set": "E6",
       "title": "Bad appends are refused with a code and leave the ledger unchanged",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.7",
       "set": "E6",
       "title": "Privacy: only the reviewer name, 1 to 80 characters, no extra fields",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.8",
       "set": "E6",
       "title": "Downloaded text reads back; reformatted lines fail; bad input never throws",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.9",
       "set": "E6",
       "title": "Known limit: truncation passes without the head, fails with it",
-      "pass": true
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.10",
       "set": "E6",
       "title": "Ledger is independent of compare() and of other ledgers; no clock",
-      "pass": true
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.1",
+      "set": "E7",
+      "title": "Pipeline output is identical to compare(), byte for byte",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.2",
+      "set": "E7",
+      "title": "A normal run writes 4 chained stage checkpoints then COMPARE_RUN, matching an independent golden",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.3",
+      "set": "E7",
+      "title": "Halt before each stage: HALTED recorded, no ranking returned, fail closed, B1 change checks",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.4",
+      "set": "E7",
+      "title": "A ledger refusal at each of the 5 appends stops the run with nothing returned",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.5",
+      "set": "E7",
+      "title": "Time is one caller-supplied value, checked before any halt call or append",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.6",
+      "set": "E7",
+      "title": "Inputs are never changed; odd inputs give the same result on both paths; fingerprint tags pinned",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.7",
+      "set": "E7",
+      "title": "STAGE_CHECKPOINT and HALTED payloads are closed",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E7.8",
+      "set": "E7",
+      "title": "Tampered pipeline logs are caught; known divergences refuse instead of ranking",
+      "pass": true,
+      "directPass": true
     }
   ]
 }

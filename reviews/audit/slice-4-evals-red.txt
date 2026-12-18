@@ -1,0 +1,84 @@
+# Slice 4 E7 seen red: harness run against the slice 3 engine (main c373257 src/engine/index.mjs), with the slice 4 cases and harness. 2026-12-18T22:51:15Z
+
+Eval harness 
+
+Decision date: 2026-12-21 (from data/seed.json)
+Harness check: ok every case belongs to a set in evals/floors.json
+Harness check: ok evals/exact.mjs selfTest against the E1 hand calcs
+Harness check: ok data/answer-key.json matches the E1 literals in evals/cases.mjs
+Harness check: FAIL every E1 to E4 case gives the same result on both paths paths differ on E1.1, E1.2, E1.3, E1.4, E1.5, E1.6, E1.7, E1.8, E1.9, E1.10, E1.11, E1.12, E1.13, E1.14, E1.15, E2.1, E2.2, E2.3, E2.4, E2.5, E2.6, E2.7, E2.8, E2.9, E2.10, E2.11, E2.12, E2.13, E2.14, E2.15, E3.1, E3.4, E3.5, E3.6, E3.2, E3.8, E3.3, E3.7, E4.1, E4.2, E4.3, E4.4, E4.5
+Harness check: FAIL pipeline output equals compare() output byte for byte E1.1: pipeline threw TypeError, compare() returned; E1.2: pipeline threw TypeError, compare() returned; E1.3: pipeline threw TypeError, compare() returned
+
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   0/15      15     15        yes     RED
+E2   Traps           15/15   0/15      15     15        yes     RED
+E3   Properties      8/8     0/8       8      8         yes     RED
+E4   Ranking         5/5     0/5       5      5         yes     RED
+E5   UI and exits    0/6     -         6      0         no      RED
+E6   Ledger          10/10   -         10     10        yes     GREEN
+E7   Pipeline        0/8     -         8      0         no      RED
+
+Cases that reached the pipeline: 43 of 43
+
+Failing cases (57):
+  x E1.1 Quote A landed unit cost matches hand calc engine.runPipeline is not a function
+  x E1.2 Quote B landed unit cost matches hand calc engine.runPipeline is not a function
+  x E1.3 Quote C landed unit cost matches hand calc engine.runPipeline is not a function
+  x E1.4 Quote D landed unit cost matches hand calc engine.runPipeline is not a function
+  x E1.5 Order qty on a break boundary uses the lower price engine.runPipeline is not a function
+  x E1.6 Pack multiple rounding: need 400, pack 48, order 432 engine.runPipeline is not a function
+  x E1.7 MPF clamps to the minimum on a small shipment engine.runPipeline is not a function
+  x E1.8 MPF clamps to the maximum on a large shipment engine.runPipeline is not a function
+  x E1.9 HMF applies to ocean, not truck engine.runPipeline is not a function
+  x E1.10 Tooling amortized over the stated quantity engine.runPipeline is not a function
+  x E1.11 EXW quote: origin, main and destination freight engine.runPipeline is not a function
+  x E1.12 CIP quote: no insurance, customs value deducts freight in the price engine.runPipeline is not a function
+  x E1.13 DAP quote with tooling: no freight or insurance, tooling in customs value engine.runPipeline is not a function
+  x E1.14 Air quote: no HMF, short transit engine.runPipeline is not a function
+  x E1.15 Every line shows its formula; quote A duty formula matches the hand calc engine.runPipeline is not a function
+  x E2.1 Blank duty rate on non-DDP, non-USMCA quote: abstain engine.runPipeline is not a function
+  x E2.2 DDP quote: no freight or duty added, DDP CHECK flag engine.runPipeline is not a function
+  x E2.3 MOQ 5x need: costed at MOQ, EXCESS MOQ flag engine.runPipeline is not a function
+  x E2.4 Expired quote: EXPIRED flag and export blocked until acknowledged engine.runPipeline is not a function
+  x E2.5 Lead plus transit past need-by: LATE RISK engine.runPipeline is not a function
+  x E2.6 Blank currency: abstain, never assume USD engine.runPipeline is not a function
+  x E2.7 Unknown Incoterm: abstain engine.runPipeline is not a function
+  x E2.8 Zero or negative price: abstain with a validation flag engine.runPipeline is not a function
+  x E2.9 Only one valid quote: SINGLE VALID QUOTE flag engine.runPipeline is not a function
+  x E2.10 Export before approval: engine refuses engine.runPipeline is not a function
+  x E2.11 Deduction above goods value: customs value below 0 abstains engine.runPipeline is not a function
+  x E2.12 Values the Incoterm ignores (FOB deduction, DDP duty rate): INPUT CONFLICT, cost unchanged engine.runPipeline is not a function
+  x E2.13 Odd currency abstains and is never echoed engine.runPipeline is not a function
+  x E2.14 Unknown freight key abstains and is never echoed engine.runPipeline is not a function
+  x E2.15 USMCA ticked: USMCA CHECK flag, numbers unchanged engine.runPipeline is not a function
+  x E3.1 Landed unit cost never below USD unit price engine.runPipeline is not a function
+  x E3.4 Every line item carries provenance engine.runPipeline is not a function
+  x E3.5 Line items sum to total within one cent engine.runPipeline is not a function
+  x E3.6 No NaN, Infinity or negative outputs engine.runPipeline is not a function
+  x E3.2 Raising any cost input never lowers landed cost engine.runPipeline is not a function
+  x E3.8 Dates change flags only: totals and ranks equal for any decision date engine.runPipeline is not a function
+  x E3.3 Changing one quote never changes another engine.runPipeline is not a function
+  x E3.7 Engine matches an independent exact calculator to the cent on 200 generated quotes engine.runPipeline is not a function
+  x E4.1 Planted insight: A is #1 on sticker, not #1 on landed engine.runPipeline is not a function
+  x E4.2 FX 7.10 to 7.30 changes only quote A engine.runPipeline is not a function
+  x E4.3 Removing Section 301 flips ranking as hand-predicted engine.runPipeline is not a function
+  x E4.4 Abstained quotes never ranked engine.runPipeline is not a function
+  x E4.5 Ties shown as ties engine.runPipeline is not a function
+  x E5.1 Banner visible on load TODO: DOM check of public/index.html banner text
+  x E5.2 Every page number matches engine output TODO: DOM vs results/latest.json
+  x E5.3 Export disabled before approval, enabled after TODO: UI state check
+  x E5.4 CSV escapes = + - @ cells TODO: approve then exportCsv with a supplier named "=HYPERLINK(...)"
+  x E5.5 Audit log shows edits with old and new value, and the approval TODO: ledger entries check
+  x E5.6 Stranger loop under 2 minutes (manual, timed once by Lakshya) TODO: record the timed result in reviews/audit
+  x E7.1 Pipeline output is identical to compare(), byte for byte e.runPipeline is not a function
+  x E7.2 A normal run writes 4 chained stage checkpoints then COMPARE_RUN, matching an independent golden e.runPipeline is not a function
+  x E7.3 Halt before each stage: HALTED recorded, no ranking returned, fail closed, B1 change checks e.runPipeline is not a function
+  x E7.4 A ledger refusal at each of the 5 appends stops the run with nothing returned The validation function is expected to return "true". Received false
+  x E7.5 Time is one caller-supplied value, checked before any halt call or append e.runPipeline is not a function
+  x E7.6 Inputs are never changed; odd inputs give the same result on both paths; fingerprint tags pinned e.runPipeline is not a function
+  x E7.7 STAGE_CHECKPOINT and HALTED payloads are closed not a known event type
+  x E7.8 Tampered pipeline logs are caught; known divergences refuse instead of ranking e.runPipeline is not a function
+
+Gate: FAIL (6 gating set(s) below floor)
+
+EXIT=1

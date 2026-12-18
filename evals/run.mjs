@@ -27,10 +27,41 @@ check('data/answer-key.json matches the E1 literals in evals/cases.mjs', () => {
   }
 });
 
+const runCase = (c, eng) => {
+  try { c.run(eng, structuredClone(seed)); return { pass: true }; }
+  catch (err) { return { pass: false, why: String(err.message ?? err).split('\n')[0] }; }
+};
+
+// Two paths (spec section 11, slice 4 rules): E1 to E4 run on the engine and again with compare() going through runPipeline.
+// The adapter also runs compare() on the same arguments and records any output that differs byte for byte.
+const TWO_PATH = new Set(['E1', 'E2', 'E3', 'E4']);
+const AT = '2026-12-21T09:00:00Z'; // fixed text, never the clock
+let calls = 0, current = '';
+const divergences = [];
+const piped = Object.freeze({ ...engine, compare: (rfq, quotes, assumptions) => {
+  calls++;
+  let direct, directErr;
+  try { direct = engine.compare(rfq, quotes, assumptions); } catch (err) { directErr = err; }
+  let r;
+  try { r = engine.runPipeline(rfq, quotes, assumptions, { ledger: engine.createLedger(), at: AT }); }
+  catch (err) { if (!directErr || err.name !== directErr.name || err.code !== directErr.code) divergences.push(`${current}: pipeline threw ${err.code ?? err.name}, compare() ${directErr ? `threw ${directErr.code ?? directErr.name}` : 'returned'}`); throw err; }
+  if (directErr) { divergences.push(`${current}: compare() threw ${directErr.code ?? directErr.name}, pipeline returned`); throw directErr; }
+  if (r.halted) throw new Error(`pipeline halted at ${r.stage}: ${r.reasonCode}`);
+  if (JSON.stringify(r.output) !== JSON.stringify(direct) || engine.sha256Hex(engine.canonicalJson(r.output)) !== engine.sha256Hex(engine.canonicalJson(direct))) divergences.push(`${current}: output differs`);
+  return r.output;
+} });
+
 const results = cases.map((c) => {
-  try { c.run(engine, structuredClone(seed)); return { ...c, pass: true }; }
-  catch (err) { return { ...c, pass: false, why: String(err.message ?? err).split('\n')[0] }; }
+  const d = runCase(c, engine);
+  if (!TWO_PATH.has(c.set)) return { ...c, ...d, directPass: d.pass };
+  current = c.id; calls = 0;
+  const p = runCase(c, piped);
+  return { ...c, pass: d.pass && p.pass, why: d.why ?? p.why, directPass: d.pass, pipelinePass: p.pass, pipelineWhy: p.why, reachedPipeline: calls > 0 };
 });
+const twoPath = results.filter((r) => TWO_PATH.has(r.set));
+const notReached = twoPath.filter((r) => !r.reachedPipeline);
+check('every E1 to E4 case gives the same result on both paths', () => { const bad = twoPath.filter((r) => r.directPass !== r.pipelinePass); if (bad.length) throw new Error(`paths differ on ${bad.map((r) => r.id).join(', ')}`); });
+check('pipeline output equals compare() output byte for byte', () => { if (divergences.length) throw new Error(divergences.slice(0, 3).join('; ')); });
 
 const RED = '\x1b[31m', GREEN = '\x1b[32m', DIM = '\x1b[2m', OFF = '\x1b[0m';
 let gateFails = 0;
@@ -39,14 +70,18 @@ console.log(`\nEval harness ${strict ? '(strict: every set gating)' : ''}\n`);
 console.log(`Decision date: ${seed.rfq.today} (from data/seed.json)`);
 for (const [name, why] of harnessChecks) { if (why) gateFails++; console.log(`Harness check: ${why ? RED + 'FAIL' : GREEN + 'ok'}${OFF} ${name}${why ? ` ${DIM}${why}${OFF}` : ''}`); }
 console.log('');
-console.log('Set  Name            Passed  Floor  Baseline  Gating  Status');
+console.log('Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status');
 for (const [set, f] of Object.entries(floors).filter(([k]) => !k.startsWith('_'))) {
-  const rs = results.filter((r) => r.set === set); const passed = rs.filter((r) => r.pass).length;
+  const rs = results.filter((r) => r.set === set);
+  const direct = rs.filter((r) => r.directPass).length;
+  const pipeline = TWO_PATH.has(set) ? rs.filter((r) => r.pipelinePass).length : null;
+  const passed = Math.min(direct, pipeline ?? direct); // floors apply to both paths; history keeps the lower score
   const gating = strict || f.gating; const green = passed >= f.floor;
   if (gating && !green) gateFails++;
-  summary[set] = { passed, total: rs.length, floor: f.floor };
-  console.log(`${set.padEnd(5)}${f.name.padEnd(16)}${`${passed}/${rs.length}`.padEnd(8)}${String(f.floor).padEnd(7)}${String(f.baseline).padEnd(10)}${(gating ? 'yes' : 'no').padEnd(8)}${green ? GREEN + 'GREEN' : RED + 'RED'}${OFF}`);
+  summary[set] = { passed, total: rs.length, floor: f.floor, direct, pipeline };
+  console.log(`${set.padEnd(5)}${f.name.padEnd(16)}${`${direct}/${rs.length}`.padEnd(8)}${(pipeline === null ? '-' : `${pipeline}/${rs.length}`).padEnd(10)}${String(f.floor).padEnd(7)}${String(f.baseline).padEnd(10)}${(gating ? 'yes' : 'no').padEnd(8)}${green ? GREEN + 'GREEN' : RED + 'RED'}${OFF}`);
 }
+console.log(`\nCases that reached the pipeline: ${twoPath.length - notReached.length} of ${twoPath.length}${notReached.length ? ` (not reached: ${notReached.map((r) => r.id).join(', ')})` : ''}`);
 const failing = results.filter((r) => !r.pass);
 if (failing.length) {
   console.log(`\nFailing cases (${failing.length}):`);

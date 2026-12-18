@@ -269,26 +269,49 @@ function quoteFlags(q, c, rfq, a, dates) {
  * The output is frozen and branded; only this output can be passed to approve().
  */
 export function compare(rfq, quotes, assumptions) {
-  const results = Object.create(null), flags = Object.create(null), flagNotes = Object.create(null);
-  const abstained = [], valid = [], seen = new Set();
+  return rankStage(costStage(validateStage(ingestStage(rfq, quotes, assumptions))));
+}
+
+// ---------- Slice 4: compare() as four stages (spec section 11, slice 4 rules) ----------
+// Each stage takes and returns internal state; only the pipeline driver hashes views between stages.
+function ingestStage(rfq, quotes, assumptions) { return { rfq, quotes, assumptions }; }
+function validateStage(s) {
+  const { rfq, quotes, assumptions } = s;
   const today = dayNumber(rfq?.today), needBy = dayNumber(rfq?.needBy);
+  const entries = [], abstained = [], seen = new Set();
   for (const q of quotes) {
     const id = q?.id;
-    if (typeof id !== 'string' || id === '' || id === '_rfq' || seen.has(id)) { abstained.push({ id: null, needs: ['id'] }); continue; }
+    if (typeof id !== 'string' || id === '' || id === '_rfq' || seen.has(id)) { abstained.push({ id: null, needs: ['id'] }); entries.push({ kind: 'reject' }); continue; }
     seen.add(id);
     const v = validateQuote(q, rfq, assumptions);
-    if (!v.ok) {
-      abstained.push({ id, needs: v.needs });
-      flags[id] = ['NEEDS INPUT'];
-      flagNotes[id] = { 'NEEDS INPUT': `Not ranked. Needs: ${v.needs.join(', ')}.` };
-      continue;
+    if (!v.ok) { abstained.push({ id, needs: v.needs }); entries.push({ kind: 'abstain', id, needs: v.needs }); continue; }
+    entries.push({ kind: 'valid', id, quote: v.quote });
+  }
+  return { ...s, today, needBy, entries, abstained };
+}
+function costStage(s) {
+  const results = Object.create(null);
+  const entries = s.entries.map((e) => {
+    if (e.kind !== 'valid') return e;
+    const c = compute(e.quote, s.rfq, s.assumptions);
+    results[e.id] = landedCost(e.quote, s.rfq, s.assumptions);
+    return { ...e, c };
+  });
+  return { ...s, entries, results };
+}
+function rankStage(s) {
+  const { rfq, assumptions, today, needBy, abstained, results } = s;
+  const flags = Object.create(null), flagNotes = Object.create(null), valid = [];
+  for (const e of s.entries) { // input order, so flags keys keep compare()'s insertion order
+    if (e.kind === 'abstain') {
+      flags[e.id] = ['NEEDS INPUT'];
+      flagNotes[e.id] = { 'NEEDS INPUT': `Not ranked. Needs: ${e.needs.join(', ')}.` };
+    } else if (e.kind === 'valid') {
+      const f = quoteFlags(e.quote, e.c, rfq, assumptions, { today, needBy });
+      flags[e.id] = f.map(([name]) => name);
+      flagNotes[e.id] = Object.fromEntries(f);
+      valid.push({ id: e.id, c: e.c });
     }
-    const c = compute(v.quote, rfq, assumptions);
-    results[id] = landedCost(v.quote, rfq, assumptions);
-    const f = quoteFlags(v.quote, c, rfq, assumptions, { today, needBy });
-    flags[id] = f.map(([name]) => name);
-    flagNotes[id] = Object.fromEntries(f);
-    valid.push({ id, c });
   }
   const landed = rankBy(valid, (x, y) => sign(x.c.total * y.c.Q - y.c.total * x.c.Q));
   const sticker = rankBy(valid, (x, y) => sign(x.c.upM * y.c.fxM - y.c.upM * x.c.fxM));
@@ -412,6 +435,8 @@ const T = {
 T.scalar = (v) => v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v) && !Object.is(v, -0)) || T.text120(v);
 const oneOf = (...xs) => (v) => xs.includes(v);
 const list = (t, max) => ({ list: t, max });
+/** Pipeline stage names, in run order (spec section 11, slice 4 rules). review and export arrive at slices 5 and 6. */
+export const STAGES = Object.freeze(['ingest', 'validate', 'cost', 'rank']);
 const SCHEMAS = Object.assign(Object.create(null), {
   INPUT_EDITED: { scope: oneOf('quote', 'rfq', 'assumption'), target: (v, p) => (p.scope === 'quote' ? T.id(v) : v === null), field: T.path, old: T.scalar, new: T.scalar },
   COMPARE_RUN: { inputsHash: T.hash64, outputHash: T.hash64, rankedIds: list(T.id, 1000), flagCount: T.count },
@@ -419,6 +444,8 @@ const SCHEMAS = Object.assign(Object.create(null), {
   APPROVAL: { reviewer: T.reviewer, reasonCode: T.reasonCode, awardQuoteId: T.id, acknowledgedFlags: list(T.flagName, 9), outputHash: T.hash64 },
   EXPORT: { format: oneOf('csv', 'summary', 'dry-run'), approvalSeq: (v) => T.count(v) && v < 10_000, rowCount: T.count, fileHash: T.hash64 },
   OVERRIDE: { quoteId: T.id, field: T.path, old: T.scalar, new: T.scalar, reasonCode: T.reasonCode },
+  STAGE_CHECKPOINT: { stage: oneOf(...STAGES), inHash: T.hash64, outHash: T.hash64 },
+  HALTED: { stage: oneOf(...STAGES), reasonCode: T.reasonCode },
 });
 const LEDGER_MAX = 10_000, LINE_MAX = 65_536, ZERO_HASH = '0'.repeat(64), FORMAT_V = 1;
 const ENTRY_KEYS = ['at', 'hash', 'payload', 'prev', 'seq', 'type', 'v'];
@@ -525,4 +552,111 @@ export function createLedger() {
   });
   LEDGERS.add(ledger);
   return ledger;
+}
+
+// ---------- Slice 4: pipeline (spec section 11, slice 4 rules; reliability slice-4 items 2 to 5) ----------
+// Input fingerprint view: values are read through descriptors (no getter runs); anything canonicalJson cannot take
+// gets a {"~": kind} tag. Real keys starting with "~" get one more "~", so a tag can never collide with real data.
+const VIEW_MAX = 1_000_000;
+function inputsHashOf(rfq, quotes, assumptions) {
+  let count = 0;
+  const onPath = new Set();
+  const tag = (kind, extra) => Object.assign(Object.create(null), { '~': kind }, extra);
+  const key = (k) => (!k.isWellFormed() ? '~u:' + Array.from({ length: k.length }, (_, i) => k.charCodeAt(i).toString(16)).join('.') : k.startsWith('~') ? '~' + k : k);
+  const own = (o, d) => {
+    const out = Object.create(null);
+    for (const k of Reflect.ownKeys(o)) {
+      if (typeof k !== 'string') continue; // symbol keys are never read by compare()
+      const desc = Object.getOwnPropertyDescriptor(o, k);
+      if (!desc) continue;
+      out[key(k)] = !('value' in desc) ? (count++, tag('accessor')) : desc.enumerable ? V(desc.value, d + 1) : tag('hidden', { value: V(desc.value, d + 2) });
+    }
+    return out;
+  };
+  const V = (x, d) => {
+    if (++count > VIEW_MAX) throw new RangeError('too many values');
+    if (x === null || x === true || x === false) return x;
+    switch (typeof x) {
+      case 'undefined': return tag('undefined');
+      case 'number': return Number.isFinite(x) ? x : tag('number', { value: String(x) });
+      case 'string': return x.isWellFormed() ? x : tag('string', { units: Array.from({ length: x.length }, (_, i) => x.charCodeAt(i)) });
+      case 'bigint': return tag('bigint', { value: x.toString() });
+      case 'symbol': return tag('symbol');
+      case 'function': return tag('function');
+    }
+    if (onPath.has(x)) return tag('cycle');
+    if (d >= 30) return tag('too-deep'); // keeps the view inside canonicalJson's depth cap
+    onPath.add(x);
+    try {
+      const proto = Object.getPrototypeOf(x);
+      if (Array.isArray(x) && proto === Array.prototype) {
+        const arr = [];
+        const len = Object.getOwnPropertyDescriptor(x, 'length').value; // no Proxy get trap (security slice-4 LOW-5)
+        for (let i = 0; i < len; i++) {
+          const desc = Object.getOwnPropertyDescriptor(x, i);
+          arr.push(!desc ? (count++, tag('hole')) : 'value' in desc ? V(desc.value, d + 1) : (count++, tag('accessor')));
+          if (count > VIEW_MAX) throw new RangeError('too many values');
+        }
+        return arr;
+      }
+      return proto === Object.prototype || proto === null ? own(x, d) : tag('object', { own: own(x, d + 1) });
+    } finally { onPath.delete(x); }
+  };
+  try { return sha256Hex(canonicalJson(V({ rfq, quotes, assumptions }, 0))); }
+  catch { throw new Refusal('INPUT_NOT_HASHABLE', 'the inputs cannot be fingerprinted (a trap threw or there are too many values)'); }
+}
+const stageHash = (view) => {
+  try { return sha256Hex(canonicalJson(view)); }
+  catch { throw new Refusal('NOT_RECORDABLE', 'a stage result cannot be recorded (for example an id with a lone surrogate)'); }
+};
+
+/**
+ * Run compare()'s four stages with a ledger checkpoint after each and a halt check before each.
+ * options: { ledger (from createLedger), at (YYYY-MM-DDTHH:MM:SSZ, one time for the whole run), halt (optional (nextStage) => null or a reason code) }.
+ * Returns a frozen { halted: false, output } after COMPARE_RUN is stored, or { halted: true, stage, reasonCode, completed } after HALTED.
+ * A refused append throws its Refusal; earlier checkpoints stay and nothing is returned. There is no resume.
+ */
+export function runPipeline(rfq, quotes, assumptions, options) {
+  let ledger, at, halt;
+  try { const opts = options !== null && typeof options === 'object' ? options : null; ledger = opts?.ledger; at = opts?.at; halt = opts?.halt; } // each read once
+  catch { throw new Refusal('NOT_A_LEDGER', 'runPipeline options could not be read'); } // security slice-4 LOW-3
+  if (!LEDGERS.has(ledger)) throw new Refusal('NOT_A_LEDGER', 'runPipeline needs a ledger from createLedger()');
+  const lastAt = ledger.entries().at(-1)?.at;
+  if (!validAt(at) || (lastAt !== undefined && at < lastAt)) throw new Refusal('BAD_TIME', 'time must be YYYY-MM-DDTHH:MM:SSZ and not earlier than the last event');
+  const completed = [];
+  let seen = ledger.head(), inputsHash = null;
+  const check = (stage) => {
+    if (halt === undefined) return null;
+    let code;
+    if (typeof halt !== 'function') code = 'HALT_CHECK_FAILED';
+    else { try { const v = halt(stage); code = v === null ? null : T.reasonCode(v) ? v : 'HALT_CHECK_FAILED'; } catch { code = 'HALT_CHECK_FAILED'; } }
+    if (ledger.head() !== seen) return 'LEDGER_CHANGED';
+    if (inputsHash !== null) { let now; try { now = inputsHashOf(rfq, quotes, assumptions); } catch { now = null; } if (now !== inputsHash) return 'INPUTS_CHANGED'; } // LOW-4: unhashable now counts as changed
+    return code;
+  };
+  const stop = (stage, reasonCode) => {
+    ledger.append('HALTED', { stage, reasonCode }, at);
+    return Object.freeze({ halted: true, stage, reasonCode, completed: Object.freeze(completed.slice()) });
+  };
+  const checkpoint = (stage, inHash, outHash) => { ledger.append('STAGE_CHECKPOINT', { stage, inHash, outHash }, at); seen = ledger.head(); completed.push(stage); };
+  let code;
+  if ((code = check('ingest'))) return stop('ingest', code);
+  const s0 = ingestStage(rfq, quotes, assumptions);
+  inputsHash = inputsHashOf(rfq, quotes, assumptions);
+  checkpoint('ingest', inputsHash, inputsHash);
+  if ((code = check('validate'))) return stop('validate', code);
+  const s1 = validateStage(s0);
+  const hV = stageHash({ abstained: s1.abstained, valid: s1.entries.filter((e) => e.kind === 'valid').map((e) => e.id) });
+  checkpoint('validate', inputsHash, hV);
+  if ((code = check('cost'))) return stop('cost', code);
+  const s2 = costStage(s1);
+  const hC = stageHash(s2.results);
+  checkpoint('cost', hV, hC);
+  if ((code = check('rank'))) return stop('rank', code);
+  const output = rankStage(s2);
+  const hO = stageHash(output);
+  checkpoint('rank', hC, hO);
+  const flagCount = Object.keys(output.flags).reduce((n, k) => n + output.flags[k].length, 0);
+  ledger.append('COMPARE_RUN', { inputsHash, outputHash: hO, rankedIds: output.ranked.map((r) => r.id), flagCount }, at);
+  return Object.freeze({ halted: false, output });
 }
