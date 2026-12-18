@@ -4,5 +4,6 @@
   "E2": { "name": "Traps", "floor": 15, "baseline": 15, "gating": true, "slice": 2 },
   "E3": { "name": "Properties", "floor": 8, "baseline": 8, "gating": true, "slice": 2 },
   "E4": { "name": "Ranking", "floor": 5, "baseline": 5, "gating": true, "slice": 1 },
-  "E5": { "name": "UI and exits", "floor": 6, "baseline": 0, "gating": false, "slice": 6 }
+  "E5": { "name": "UI and exits", "floor": 6, "baseline": 0, "gating": false, "slice": 6 },
+  "E6": { "name": "Ledger", "floor": 10, "baseline": 10, "gating": true, "slice": 3 }
 }

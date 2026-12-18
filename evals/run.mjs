@@ -16,6 +16,7 @@ seed.rfq.today = seed.today;
 // Harness self-checks (audit slice-1 N1, N2). A failure here fails the gate.
 const harnessChecks = [];
 const check = (name, fn) => { try { fn(); harnessChecks.push([name, null]); } catch (err) { harnessChecks.push([name, String(err.message ?? err).split('\n')[0]]); } };
+check('every case belongs to a set in evals/floors.json', () => { const bad = cases.filter((c) => !Object.hasOwn(floors, c.set) || c.set.startsWith('_')); if (bad.length) throw new Error(`unknown set on ${bad.map((c) => c.id).join(', ')}`); });
 check('evals/exact.mjs selfTest against the E1 hand calcs', () => selfTest(structuredClone(seed)));
 check('data/answer-key.json matches the E1 literals in evals/cases.mjs', () => {
   const key = JSON.parse(readFileSync(new URL('data/answer-key.json', root))).seeded;
@@ -57,7 +58,10 @@ try { commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe'
 const out = new URL('evals/results/', root); if (!existsSync(out)) mkdirSync(out, { recursive: true });
 writeFileSync(new URL('latest.json', out), JSON.stringify({ date: new Date().toISOString(), commit, strict, summary, results: results.map(({ run, ...r }) => r) }, null, 2));
 const hist = new URL('history.csv', out);
-if (!existsSync(hist)) writeFileSync(hist, 'date,commit,strict,' + Object.keys(summary).join(',') + '\n');
+const header = 'date,commit,strict,' + Object.keys(summary).join(',');
+// A new set changes the columns; write the new header before the row so old and new rows both line up (reliability slice-3 M1).
+if (!existsSync(hist)) writeFileSync(hist, header + '\n');
+else if (readFileSync(hist, 'utf8').split('\n').filter((l) => l.startsWith('date,')).at(-1) !== header) appendFileSync(hist, header + '\n');
 appendFileSync(hist, [new Date().toISOString(), commit, strict, ...Object.values(summary).map((s) => `${s.passed}/${s.total}`)].join(',') + '\n');
 
 console.log(`\nGate: ${gateFails ? RED + 'FAIL' : GREEN + 'PASS'}${OFF} (${gateFails} gating set(s) below floor)\n`);

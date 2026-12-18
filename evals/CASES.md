@@ -185,3 +185,15 @@ Cross-check: E1.11 to E1.14 were computed by a throwaway exact-fraction script (
 - E5.4 CSV opens cleanly; cells starting with = + - @ are escaped.
 - E5.5 Audit log shows each edit with old and new value, and the approval.
 - E5.6 Stranger loop under 2 minutes in incognito (timed by Lakshya once, recorded).
+
+## E6 Ledger (added at slice 3, Lakshya "5a", 2026-12-18; designs in reviews/reliability/slice-3.md section 7)
+- E6.1 SHA-256 matches the five standard test values, a length sweep and 200 random strings against node:crypto.
+- E6.2 The chain verifies after 1, 2, 50 and 1,000 appends: seq from 0, genesis prev is 64 zeros, each prev is the previous hash; an empty ledger verifies with length 0.
+- E6.3 A fixed three-event log has the head hash and file text from an independent script (evals/ledger-golden.mjs, node:crypto only); key order of the input does not matter; canonical JSON edge table.
+- E6.4 Tampering is caught at the right line with the right reason: edit, hash edit, time edit, swap, delete, insert, delete first, edit with one recomputed hash; truncation and full rewrite pass without the head and fail with it.
+- E6.5 Entries, payloads and lists are frozen; the ledger has only append, entries, head, toJsonl, verify; changing what was passed in or returned changes nothing stored.
+- E6.6 Bad appends are refused with a named code (UNKNOWN_EVENT_TYPE, BAD_PAYLOAD, BAD_TIME, LEDGER_FULL) and leave the ledger unchanged; getters never run.
+- E6.7 Privacy: APPROVAL refuses extra fields (email, note); the reviewer name is 1 to 80 characters with no control or direction characters; refusals never echo the typed text.
+- E6.8 The downloaded text reads back with the same head; reformatted or altered lines fail as NOT_CANONICAL or BAD_LINE; bad input never throws.
+- E6.9 Known limit: cutting entries off the end passes without the head and is caught as HEAD_MISMATCH with it; a malformed expected head is BAD_EXPECTED_HEAD.
+- E6.10 The ledger is independent: compare() output is unchanged by appends, two ledgers do not share state, and the engine reads no clock or random source.

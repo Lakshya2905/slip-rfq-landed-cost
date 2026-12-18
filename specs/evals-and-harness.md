@@ -13,6 +13,7 @@ Prove that every number on the page is right and that the tool abstains when it 
 | E3 Properties | rules that must hold for any input | 8 (E3.7 added at slice 1, E3.8 at slice 2) | checked over 500 generated random quotes |
 | E4 Ranking | sticker rank vs landed rank on seeded and generated RFQs | 5 | exact rank order |
 | E5 UI and exits | rendered page and exports | 6 | browser check plus file inspection |
+| E6 Ledger | append-only hash-chained log (added at slice 3) | 10 | exact hashes, tamper reasons, refusals |
 Trap purity: each trap case changes one thing from a clean quote, so only one rule can catch it.
 
 ## 3. Answer keys
@@ -34,6 +35,7 @@ Trap purity: each trap case changes one thing from a clean quote, so only one ru
 | E3 | 0 of 6 | 8 of 8 (slice 2) |
 | E4 | 0 of 5 | 5 of 5 (slice 1) |
 | E5 | 0 of 6 | 6 of 6 (slice 6) |
+| E6 | 0 of 10 (slice 3) | 10 of 10 (slice 3) |
 Until a set's slice lands, it prints RED with its baseline and does not fail the gate (deliberately red, published). Once it passes, its floor becomes gating. Lowering a floor needs Lakshya's written OK in the decisions log, with a reason.
 
 ## 6. Gate

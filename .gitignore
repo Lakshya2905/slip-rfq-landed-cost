@@ -4,3 +4,4 @@ node_modules/
 .DS_Store
 public/version.json
 PRIVATE_NOTES.md
+.vercel

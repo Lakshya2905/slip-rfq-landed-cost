@@ -1,0 +1,36 @@
+
+Eval harness 
+
+Decision date: 2026-12-21 (from data/seed.json)
+Harness check: ok every case belongs to a set in evals/floors.json
+Harness check: ok evals/exact.mjs selfTest against the E1 hand calcs
+Harness check: ok data/answer-key.json matches the E1 literals in evals/cases.mjs
+
+Set  Name            Passed  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15     15        yes     GREEN
+E2   Traps           15/15   15     15        yes     GREEN
+E3   Properties      8/8     8      8         yes     GREEN
+E4   Ranking         5/5     5      5         yes     GREEN
+E5   UI and exits    0/6     6      0         no      RED
+E6   Ledger          0/10    10     0         no      RED
+
+Failing cases (16):
+  x E5.1 Banner visible on load TODO: DOM check of public/index.html banner text
+  x E5.2 Every page number matches engine output TODO: DOM vs results/latest.json
+  x E5.3 Export disabled before approval, enabled after TODO: UI state check
+  x E5.4 CSV escapes = + - @ cells TODO: approve then exportCsv with a supplier named "=HYPERLINK(...)"
+  x E5.5 Audit log shows edits with old and new value, and the approval TODO: ledger entries check
+  x E5.6 Stranger loop under 2 minutes (manual, timed once by Lakshya) TODO: record the timed result in reviews/audit
+  x E6.1 SHA-256 matches standard test values and node:crypto e.sha256Hex is not a function
+  x E6.2 Chain verifies after 1, 2, 50 and 1,000 appends createLedger not implemented yet (slice 3)
+  x E6.3 Fixed log matches the independent golden head and text createLedger not implemented yet (slice 3)
+  x E6.4 Tampering is caught at the right line with the right reason createLedger not implemented yet (slice 3)
+  x E6.5 Entries are frozen; the ledger has no update or delete createLedger not implemented yet (slice 3)
+  x E6.6 Bad appends are refused with a code and leave the ledger unchanged createLedger not implemented yet (slice 3)
+  x E6.7 Privacy: only the reviewer name, 1 to 80 characters, no extra fields createLedger not implemented yet (slice 3)
+  x E6.8 Downloaded text reads back; reformatted lines fail; bad input never throws createLedger not implemented yet (slice 3)
+  x E6.9 Known limit: truncation passes without the head, fails with it createLedger not implemented yet (slice 3)
+  x E6.10 Ledger is independent of compare() and of other ledgers; no clock e.canonicalJson is not a function
+
+Gate: PASS (0 gating set(s) below floor)
+
