@@ -22,6 +22,12 @@ Target: the redesigned page at http://localhost:5174 (scratch server serving thi
 
 Harness after fixes: npm run evals exit 0, gate PASS (reviews/audit/slice-6-evals-green.txt).
 
+## Hand pass by Lakshya (audit F3, approved Q5 (a)), 2026-12-19
+
+On the slice 6 preview in Chrome, signed in to Vercel, after approving quote B: Download CSV, Print one-page summary and Download run record all worked, and the CSV opened cleanly in a spreadsheet (Lakshya, chat: "all three worked, csv opened fine"). The 90 second timed run (stranger-loop.json) was in an incognito window (Lakshya: "yes incognito"). Its url was recorded by the builder; Lakshya did not name it.
+
+Fresh screenshots after the QA fixes (audit N5): slice-6-screens/final-desktop-compare.jpg and final-phone-390.jpg. On the phone the tab row scrolls sideways, so the last tab is cut at the screen edge; this is a scroll, not lost content.
+
 ## Not covered
 
-Downloads (CSV, run record), print, Safari, Firefox, screen reader, a real ledger file in the check panel.
+Safari, Firefox, screen reader, a real ledger file in the check panel, an Excel or NetSuite import beyond opening the CSV.
