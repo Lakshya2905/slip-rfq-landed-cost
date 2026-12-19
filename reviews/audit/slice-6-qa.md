@@ -18,6 +18,8 @@ Target: the redesigned page at http://localhost:5174 (scratch server serving thi
 2. Low. Checking an empty paste with no file said "Chain intact, events 0", which reads as a pass. Fix: the page refuses NOTHING_TO_CHECK before calling the engine. Verified in the browser. No native test: app.js DOM wiring has no test harness in this repo.
 3. Medium. On a phone the one-column grid stretched to the audit log table, so cards and the paste box were cut off. Fix: .main and .side get min-width 0. Verified: zero cards wider than 390 px on all four tabs; desktop table still fits at 1024 px.
 
+4. High (found while publishing). The deployed preview served none of the five security headers: the deploy uploads public/ only and vercel.json sits at the repo root. Fix (commit 33ed7b0): gate.yml copies vercel.json into public/ before deploying, public/vercel.json is git-ignored, and the harness fails if gate.yml drops the copy. Verified on preview https://slip-rfq-landed-cost-6jbyauhlk-lakshya-jains-projects-05564aa5.vercel.app with vercel curl -sI: / and /version.json both return the CSP, nosniff, no-referrer, DENY and the permissions policy; /vercel.json returns 404. This also closes security review LOW-3 for previews; production is checked again after the first deploy from main.
+
 Harness after fixes: npm run evals exit 0, gate PASS (reviews/audit/slice-6-evals-green.txt).
 
 ## Not covered
