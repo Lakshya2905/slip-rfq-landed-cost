@@ -1,5 +1,5 @@
 {
-  "_rule": "Floors rise, never lower. gating=false prints RED with its baseline but does not fail the gate until its slice lands. Lowering a floor needs Lakshya's written OK in the PROJECT_MEMORY.md decisions log.",
+  "_rule": "Floors rise, never lower. gating=false prints RED with its baseline but does not fail the gate until its slice lands. Lowering a floor needs Lakshya's written OK in the PROJECT_MEMORY.md decisions log. gatingCases (on a set with gating=false) lists cases that each fail the gate on their own; it only grows, and removing one needs Lakshya's written OK.",
   "E1": {
     "name": "Golden math",
     "floor": 15,
@@ -33,7 +33,11 @@
     "floor": 6,
     "baseline": 0,
     "gating": false,
-    "slice": 6
+    "slice": 6,
+    "gatingCases": [
+      "E5.1",
+      "E5.2"
+    ]
   },
   "E6": {
     "name": "Ledger",

@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process';
 import * as engine from '../src/engine/index.mjs';
 import { cases, E1_KEY } from './cases.mjs';
 import { selfTest } from './exact.mjs';
+import { stale } from '../scripts/stage-public.mjs';
 
 const strict = process.argv.includes('--strict');
 const root = new URL('..', import.meta.url);
@@ -17,6 +18,13 @@ seed.rfq.today = seed.today;
 const harnessChecks = [];
 const check = (name, fn) => { try { fn(); harnessChecks.push([name, null]); } catch (err) { harnessChecks.push([name, String(err.message ?? err).split('\n')[0]]); } };
 check('every case belongs to a set in evals/floors.json', () => { const bad = cases.filter((c) => !Object.hasOwn(floors, c.set) || c.set.startsWith('_')); if (bad.length) throw new Error(`unknown set on ${bad.map((c) => c.id).join(', ')}`); });
+check('public/engine/index.js and public/seed.js equal src/engine and data/seed.json (run node scripts/stage-public.mjs)', () => { const s = stale(); if (s.length) throw new Error(`stale: ${s.join(', ')}`); });
+check('gatingCases name real cases of their set, only on a set with gating false', () => {
+  for (const [set, f] of Object.entries(floors)) for (const id of f.gatingCases ?? []) {
+    if (f.gating) throw new Error(`${set} gates as a whole; gatingCases is redundant`);
+    if (!cases.some((c) => c.id === id && c.set === set)) throw new Error(`${id} is not a case of ${set}`);
+  }
+});
 check('evals/exact.mjs selfTest against the E1 hand calcs', () => selfTest(structuredClone(seed)));
 check('data/answer-key.json matches the E1 literals in evals/cases.mjs', () => {
   const key = JSON.parse(readFileSync(new URL('data/answer-key.json', root))).seeded;
@@ -65,6 +73,7 @@ check('pipeline output equals compare() output byte for byte', () => { if (diver
 
 const RED = '\x1b[31m', GREEN = '\x1b[32m', DIM = '\x1b[2m', OFF = '\x1b[0m';
 let gateFails = 0;
+const caseLines = [];
 const summary = {};
 console.log(`\nEval harness ${strict ? '(strict: every set gating)' : ''}\n`);
 console.log(`Decision date: ${seed.rfq.today} (from data/seed.json)`);
@@ -78,9 +87,15 @@ for (const [set, f] of Object.entries(floors).filter(([k]) => !k.startsWith('_')
   const passed = Math.min(direct, pipeline ?? direct); // floors apply to both paths; history keeps the lower score
   const gating = strict || f.gating; const green = passed >= f.floor;
   if (gating && !green) gateFails++;
-  summary[set] = { passed, total: rs.length, floor: f.floor, direct, pipeline };
-  console.log(`${set.padEnd(5)}${f.name.padEnd(16)}${`${direct}/${rs.length}`.padEnd(8)}${(pipeline === null ? '-' : `${pipeline}/${rs.length}`).padEnd(10)}${String(f.floor).padEnd(7)}${String(f.baseline).padEnd(10)}${(gating ? 'yes' : 'no').padEnd(8)}${green ? GREEN + 'GREEN' : RED + 'RED'}${OFF}`);
+  // Case-level gating (spec section 11, slice 5 floor option b): each listed case fails the gate on its own.
+  const caseGates = gating ? [] : (f.gatingCases ?? []).map((id) => [id, rs.find((r) => r.id === id)?.pass === true]);
+  for (const [, ok] of caseGates) if (!ok) gateFails++;
+  summary[set] = { passed, total: rs.length, floor: f.floor, direct, pipeline, ...(caseGates.length ? { gatingCases: Object.fromEntries(caseGates) } : {}) };
+  const gatingCol = gating ? 'yes' : caseGates.length ? `${caseGates.length} cases` : 'no';
+  console.log(`${set.padEnd(5)}${f.name.padEnd(16)}${`${direct}/${rs.length}`.padEnd(8)}${(pipeline === null ? '-' : `${pipeline}/${rs.length}`).padEnd(10)}${String(f.floor).padEnd(7)}${String(f.baseline).padEnd(10)}${gatingCol.padEnd(8)}${green ? GREEN + 'GREEN' : RED + 'RED'}${OFF}`);
+  if (caseGates.length) caseLines.push(`Case gating (${set}): ${caseGates.map(([id, ok]) => `${id} ${ok ? 'GREEN' : 'RED'}`).join(', ')}`);
 }
+for (const l of caseLines) console.log(l);
 console.log(`\nCases that reached the pipeline: ${twoPath.length - notReached.length} of ${twoPath.length}${notReached.length ? ` (not reached: ${notReached.map((r) => r.id).join(', ')})` : ''}`);
 const failing = results.filter((r) => !r.pass);
 if (failing.length) {
@@ -99,5 +114,5 @@ if (!existsSync(hist)) writeFileSync(hist, header + '\n');
 else if (readFileSync(hist, 'utf8').split('\n').filter((l) => l.startsWith('date,')).at(-1) !== header) appendFileSync(hist, header + '\n');
 appendFileSync(hist, [new Date().toISOString(), commit, strict, ...Object.values(summary).map((s) => `${s.passed}/${s.total}`)].join(',') + '\n');
 
-console.log(`\nGate: ${gateFails ? RED + 'FAIL' : GREEN + 'PASS'}${OFF} (${gateFails} gating set(s) below floor)\n`);
+console.log(`\nGate: ${gateFails ? RED + 'FAIL' : GREEN + 'PASS'}${OFF} (${gateFails} gating set(s) or case(s) below floor)\n`);
 process.exit(gateFails ? 1 : 0);

@@ -179,8 +179,8 @@ Cross-check: E1.11 to E1.14 were computed by a throwaway exact-fraction script (
 - E4.5 Ties are shown as ties, not broken silently.
 
 ## E5 UI and exits
-- E5.1 Banner (synthetic, concept by Lakshya Jain, rates illustrative) visible on load.
-- E5.2 Every number on the page matches the engine output (DOM vs latest.json).
+- E5.1 Banner (synthetic, concept by Lakshya Jain, rates illustrative) visible on load. Method (slice 5, Lakshya "3a"): the first element in public/index.html's body is the banner, its text equals spec section 3 item 9 exactly and appears once, "Slip" appears only in the banner and the footer line, no CSS hides it, and public/ holds no image or font file.
+- E5.2 Every number on the page matches the engine output. Method (slice 5, Lakshya "3a"): for the seed and the three scenarios, every number node in the page's view tree is checked against an expected value keyed by quote and field, built without the engine (E1_KEY and evals/exact.mjs); each key appears exactly once; the comparison table is in landed rank order; replaying the ledger edits on the seed gives the input that ran. A one-cent change, two swapped lines and a dropped line must each fail. Page source checks: no digits or arithmetic in view.mjs and dom.mjs, no HTML string APIs, no external URLs, one clock read in app.js.
 - E5.3 Export buttons disabled before approval; enabled after name plus reason code.
 - E5.4 CSV opens cleanly; cells starting with = + - @ are escaped.
 - E5.5 Audit log shows each edit with old and new value, and the approval.

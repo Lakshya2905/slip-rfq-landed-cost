@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-18T23:08:27.273Z",
-  "commit": "c373257",
+  "date": "2026-12-19T01:57:29.921Z",
+  "commit": "9099fd8",
   "strict": false,
   "summary": {
     "E1": {
@@ -32,11 +32,15 @@
       "pipeline": 5
     },
     "E5": {
-      "passed": 0,
+      "passed": 2,
       "total": 6,
       "floor": 6,
-      "direct": 0,
-      "pipeline": null
+      "direct": 2,
+      "pipeline": null,
+      "gatingCases": {
+        "E5.1": true,
+        "E5.2": true
+      }
     },
     "E6": {
       "passed": 10,
@@ -445,17 +449,15 @@
       "id": "E5.1",
       "set": "E5",
       "title": "Banner visible on load",
-      "pass": false,
-      "why": "TODO: DOM check of public/index.html banner text",
-      "directPass": false
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E5.2",
       "set": "E5",
       "title": "Every page number matches engine output",
-      "pass": false,
-      "why": "TODO: DOM vs results/latest.json",
-      "directPass": false
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E5.3",

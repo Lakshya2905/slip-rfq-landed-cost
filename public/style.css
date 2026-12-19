@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+#banner { background: var(--surface-2); border-bottom: 1px solid var(--accent); padding: 0.6rem 1rem; font-size: 0.9rem; }
+main, footer { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.6rem; margin: 0.5rem 0; }
+h2 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+.muted, footer { color: var(--muted); }
+section.quote, section.run, section.error, section.ledger, .needs .quote { background: var(--surface); border-radius: var(--radius-m); padding: 1rem; margin: 0.75rem 0; }
+.error { border: 1px solid var(--danger); }
+.scenarios { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+button { min-height: 2.75rem; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--surface-2); border-radius: var(--radius-s); padding: 0.4rem 0.8rem; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--surface-2); }
+td[data-field="total"], td[data-field="unit"], td[data-field="sticker"], tr td:nth-child(2) { font-variant-numeric: tabular-nums; }
+code { font-family: var(--mono); font-size: 0.85em; color: var(--accent-text); overflow-wrap: anywhere; }
+section.roadmap, section.causes { background: var(--surface); border-radius: var(--radius-m); padding: 1rem; margin: 0.75rem 0; }
+caption { text-align: left; color: var(--muted); padding: 0.25rem 0; }
+summary { cursor: pointer; color: var(--accent-text); }
+ul.edits { margin: 0; padding-left: 1.1rem; }
+ul.inputs, ul.flags { margin: 0; padding-left: 1.1rem; }
+ul.flags strong { color: var(--danger); }
+.memo th, .memo td { color: var(--muted); }
+.ledger ol { font-size: 0.85rem; }
+td[data-field], tr[data-line] td:nth-child(2) { white-space: nowrap; }
+@media (max-width: 40rem) {
+  table { display: block; overflow-x: auto; border-right: 2px solid var(--accent); }
+}
