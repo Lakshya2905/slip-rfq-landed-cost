@@ -250,6 +250,7 @@ const SAY = {
   OVERRIDE_REASON: 'This award is not the lowest landed quote, so choose a reason other than LOWEST_LANDED.',
   DATE_CHECKS_SKIPPED: 'The decision date is missing, so expiry was never checked. Approval is off.',
   NOT_APPROVED: 'Approve first.',
+  ALREADY_APPROVED: 'This run is already approved. Switch scenario for a new run to approve again.',
   STALE_APPROVAL: 'Something changed after the approval. Approve again.',
   STALE_COMPARISON: 'Something changed after this run. Approve again.',
   BAD_INPUTS: 'A supplier name or the RFQ id cannot go into an export. Fix it in the quote.',

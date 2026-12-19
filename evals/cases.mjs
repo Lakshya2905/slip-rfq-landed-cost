@@ -295,7 +295,8 @@ export const cases = [
       unchanged(L, () => e.approve(p.output, { ...DECISION, awardQuoteId: 'C' }, opts), 'OVERRIDE_REASON');
       const nd = clone(s); nd.rfq.today = null; const pd = pipe(e, nd);
       unchanged(pd.L, () => e.approve(pd.r.output, DECISION, { ledger: pd.L, at: AT2, inputs: inputsOf(nd) }), 'DATE_CHECKS_SKIPPED');
-      go(['EXPIRED'])(); assert.deepEqual(types(L).slice(-2), ['FLAG_ACKNOWLEDGED', 'APPROVAL']); } },
+      go(['EXPIRED'])(); assert.deepEqual(types(L).slice(-2), ['FLAG_ACKNOWLEDGED', 'APPROVAL']);
+      unchanged(L, go(['EXPIRED']), 'ALREADY_APPROVED'); } }, // Lakshya "Yes, refuse it", 2026-12-19
   { id: 'E2.17', set: 'E2', title: 'Approval needs the latest recorded run of these exact inputs', run: (e, s) => {
       const cmp = e.compare(s.rfq, s.quotes, s.assumptions);
       unchanged(e.createLedger(), () => e.approve(cmp, DECISION, { ledger: e.createLedger(), at: AT2, inputs: inputsOf(s) }), 'NOT_RECORDED');

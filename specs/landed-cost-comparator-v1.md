@@ -135,6 +135,7 @@ Slice 2 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-2.md
 - Field classes for dates: rfq.today and rfq.needBy are user assumption; validUntil is from quote.
 - INPUT CONFLICT triggers (approved in Q1 a and idea 1, recorded after the slice 2 audit): a freight line the Incoterm does not need (including any freight on DAP or DDP), a duty rate on a DDP or USMCA quote, and intlFreightInsuranceInPrice on any Incoterm other than CIF, CIP or DAP (EXW, FCA, FOB, DDP). Each value is ignored, never used, and named in the note. An unknown freight key abstains instead (B1).
 - DDP CHECK note: confirm current duties are in the price, who is importer of record, and that no tariff surcharge clause can be added later. EXPIRED and LATE RISK notes mark the decision date as a user assumption.
+- One approval per run (Lakshya, 2026-12-19, "Yes, refuse it"): approve() refuses ALREADY_APPROVED when the ledger already holds an APPROVAL after the run's COMPARE_RUN. Checked after STALE_COMPARISON, before anything is appended. A new run (a scenario switch) can be approved again.
 
 ## 12. Tier 2 doctrine applied (all 13 phases of the agent framework)
 | Phase | How this project meets it | Slice |

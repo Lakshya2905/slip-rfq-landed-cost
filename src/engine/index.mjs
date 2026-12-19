@@ -400,6 +400,7 @@ export function approve(comparison, decision, options) {
   if (!run) throw new Refusal('NOT_RECORDED', 'this ledger has no run with this output');
   // Only approval and export events may follow the run; a newer run or edit (always non-empty) makes it stale.
   if (list.slice(run.seq + 1).some((x) => !AFTER_RUN.has(x.type))) throw new Refusal('STALE_COMPARISON', 'a newer run or edit came after this comparison');
+  if (list.slice(run.seq + 1).some((x) => x.type === 'APPROVAL')) throw new Refusal('ALREADY_APPROVED', 'this run already has an approval'); // one approval per run (Lakshya, 2026-12-19)
   let rfq, quotes, now;
   try { ({ rfq, quotes } = inputs); now = inputsHashOf(rfq, quotes, inputs.assumptions); } catch { now = null; }
   if (now !== run.payload.inputsHash) throw new Refusal('INPUTS_CHANGED', 'the inputs differ from the ones this run used');
