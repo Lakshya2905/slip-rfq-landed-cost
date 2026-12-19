@@ -26,7 +26,14 @@ function refuse(err) {
   render(status, buildStatus({ code: ok ? err.code : 'UNKNOWN_ERROR', field, rule: field ? err.message.split(': ').slice(1).join(': ') : undefined }));
   if (err?.code === 'BAD_TIME') show();
 }
-function act(fn) { try { fn(); render(status, buildStatus(null)); show(); return true; } catch (err) { refuse(err); return false; } }
+// Every redraw keeps what was typed elsewhere on the page; clear names the id prefix of a form to empty (a quote just added).
+function act(fn, clear) {
+  try {
+    const typed = keepTyped(); fn(); render(status, buildStatus(null)); show();
+    for (const k of typed.keys()) if (clear && k.startsWith(clear)) typed.delete(k);
+    restoreTyped(typed); return true;
+  } catch (err) { refuse(err); return false; }
+}
 function download(text, name, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
@@ -75,7 +82,7 @@ mount.addEventListener('click', (ev) => {
     const reasonCodes = [...mount.querySelectorAll('input[name="reason"]:checked')].map((x) => x.value);
     return act(() => session.approve({ reviewer: val('reviewer'), reasonCodes, note: val('note'), awardQuoteId: award, acknowledgedFlags }, now()));
   }
-  if (a === 'add-quote') return act(() => session.addQuote(formFields(), now()));
+  if (a === 'add-quote') return act(() => session.addQuote(formFields(), now()), 'f-');
   if (a === 'remove-quote') return act(() => session.removeQuote(b.value, now()));
   if (a === 'csv') return act(() => { const x = session.exportCsv(now(), 'csv'); download(x.text, x.fileName, 'text/csv'); });
   if (a === 'dry-run') return act(() => session.exportCsv(now(), 'dry-run'));
