@@ -75,7 +75,7 @@ export function createSession(engine, base, scenarios = SCENARIOS, options = {})
     // Add a typed quote (spec section 11, slice 7): every check runs before the first append, so a refusal writes nothing.
     addQuote(fields, at) {
       guard(at);
-      if (input.quotes.length - seedIds.length >= MAX_ADDED) refuse('ADD_LIMIT', 'at most eight added quotes at once');
+      if (input.quotes.length - seedIds.length >= MAX_ADDED) refuse('ADD_LIMIT', `at most ${MAX_ADDED} added quotes at once`);
       const { quote, fx } = engine.parseQuoteForm(fields, { fx: input.assumptions.fx });
       const q = { id: `U${added + 1}`, ...structuredClone(quote) };
       const quoteHash = hashOf(q); // built before the first append (reliability slice-7 R1)

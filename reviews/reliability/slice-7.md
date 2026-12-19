@@ -300,3 +300,11 @@ The builder can fix alone: R1 to R21, the goldens and parser changes written bef
 | R19 hero names a tie | Done. | E5.10 |
 | R20 tab switch keeps a half-typed form | Done by keeping and restoring typed values around the redraw (not by toggling panes without a redraw). Since e955f20 every action redraw does the same. | public/app.js |
 | R21 codes by index path; nothing pre-ticked | Paths done (E5.11). Nothing pre-ticked: fixed after audit F4; an action redraw now drops reason and acknowledgement ticks and the award choice, so a new run starts with nothing ticked or chosen. A tab switch on the same run still keeps them. Checked in the browser. | public/app.js act() |
+
+### Decisions L1 to L3 (audit N7)
+
+| Block | Lakshya's answer | What is built |
+| --- | --- | --- |
+| L1 CSV label for typed quotes | "L1a" | data_label SYNTHETIC on seed rows, USER ENTERED on added rows; the printed summary says the same. |
+| L2 meaning of the id range | "L2a", given to the builder's description, which was this review's option (b) shown labeled "(a)". Confirmed on 2026-12-19: "Yes, correct both". | At most 8 added quotes at once; ids count on (U9 and up) and are never reused. Spec section 11 and the decisions log corrected in e261067. |
+| L3 written OK | "L3 yes" | E6.5, E6.6 and E7.3 edited for shared fixtures only; USD freight lines take at most 2 decimals. |

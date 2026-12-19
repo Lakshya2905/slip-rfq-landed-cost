@@ -492,7 +492,7 @@ export function approve(comparison, decision, options) {
   const codes = plainList(reasonCodes);
   if (!codes || codes.length < 1 || codes.length > REASON_CODES.length || !codes.every((c) => REASON_CODES.includes(c))) throw new Refusal('BAD_REASON_CODE', 'tick 1 to 7 of the listed reasons, each once');
   const reasons = REASON_CODES.filter((c) => codes.includes(c)); // one set, one order
-  if (typeof note !== 'string' || (note !== '' && !nameOk(NOTE_MAX)(note))) throw new Refusal('BAD_NOTE', 'the note must be one line of up to 200 characters with no tab, control character, or space at the start or end');
+  if (typeof note !== 'string' || (note !== '' && !nameOk(NOTE_MAX)(note))) throw new Refusal('BAD_NOTE', `the note must be one line of up to ${NOTE_MAX} characters with no tab, control character, or space at the start or end`);
   if (note === '' && reasons.includes('OTHER')) throw new Refusal('NOTE_REQUIRED', 'reason OTHER needs a note');
   const award = comparison.ranked.find((x) => x.id === awardQuoteId);
   if (!award) throw new Refusal('AWARD_NOT_RANKED', 'the awarded quote must be ranked');
