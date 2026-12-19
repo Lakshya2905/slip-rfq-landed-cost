@@ -3,5 +3,6 @@ node_modules/
 .env*
 .DS_Store
 public/version.json
+public/vercel.json
 PRIVATE_NOTES.md
 .vercel

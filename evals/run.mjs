@@ -35,6 +35,8 @@ check('vercel.json sets the slice 6 security headers, serve.mjs uses them, index
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error('vercel.json header values differ from the approved ones');
   if (/unsafe-inline|unsafe-eval|\*|data:|blob:/.test(want['Content-Security-Policy'] + got['Content-Security-Policy'])) throw new Error('CSP allows inline, eval, a wildcard, data: or blob:');
   if (!readFileSync(new URL('scripts/serve.mjs', root), 'utf8').includes('vercel.json')) throw new Error('scripts/serve.mjs does not read vercel.json');
+  // QA 2026-12-19: the deploy uploads public/ only, so the headers reach Vercel only if vercel.json is copied in first.
+  if (!readFileSync(new URL('.github/workflows/gate.yml', root), 'utf8').includes('cp vercel.json public/vercel.json')) throw new Error('gate.yml must copy vercel.json into public/ before deploying');
   const html = readFileSync(new URL('public/index.html', root), 'utf8');
   if (/<script(?![^>]*\ssrc=)[^>]*>|<style|\sstyle=/.test(html)) throw new Error('index.html has an inline script or style');
 });
