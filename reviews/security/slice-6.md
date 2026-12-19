@@ -115,3 +115,112 @@ E5.6 is the manual stranger timing, not a security case, and only E5.1 and E5.2 
 | LOW-3 production headers | Open, slice 7: curl -sI on / and /version.json after the first working deploy, recorded in the slice 7 review. |
 | LOW-4 id path read in view.mjs | Carried, not triggered (ids are not editable). |
 | LOW-5 visible apostrophe | No code change; noted in docs/export-fields.md and for the send note. |
+
+## Delta review (changes after the first review)
+
+Reviewer: security-reviewer, 2026-12-19. Read: CLAUDE.md, the first review above, `git diff 978696b..HEAD`, `git show 265e9fd be2cca6 33ed7b0`, public/view.mjs, app.js, dom.mjs, format.mjs, tokens.css, style.css in full, .github/workflows/gate.yml, vercel.json, reviews/audit/slice-6-qa.md. No code edited. Only this section was added to this file. The redesign (light theme, sidebar, tabs, hero, cost grid, audit log table) is already inside 978696b, so I reviewed those files as they stand at HEAD, not as a small diff.
+
+### Verdict for the delta: PASS (0 HIGH, 0 MEDIUM, 3 LOW)
+
+### Findings
+
+LOW-6. The harness only substring-checks the vercel.json copy. evals/run.mjs:38 passes if gate.yml contains the text `cp vercel.json public/vercel.json`, so a commented-out or misplaced line would still pass and the five headers would silently vanish again. Fix: also require the line to sit under the "Stamp served version" step and not start with `#`, or add a post-deploy `curl -sI` step to gate.yml that fails the job when the CSP header is absent.
+
+LOW-7. Production headers are still unverified (LOW-3 stays open for production only). The QA report (slice-6-qa.md:21) records the five headers on both `/` and `/version.json` on the branch preview and a 404 for `/vercel.json`. That closes LOW-3 for previews. Fix: after the first deploy from main, `curl -sI https://<prod-url>/` and `/version.json`, record the output in the slice 7 review.
+
+LOW-8. Hygiene, no exposure. `uses: actions/checkout@v4` and `actions/setup-node@v4` are tags, not commit SHAs, in .github/workflows/gate.yml:15,16,28,29. The deploy job holds the Vercel token, so a moved tag would run in a job that has it. `vercel@69.5.0` is pinned, which is good. Fix: pin both actions to full commit SHAs at the next workflow edit.
+
+Nothing at HIGH or MEDIUM.
+
+### Checks, with evidence
+
+1. User text reaches the page as text nodes only. PASS.
+   - public/dom.mjs is unchanged since 978696b (`git diff 978696b..HEAD -- public/dom.mjs` is empty). Text goes through `document.createTextNode` (dom.mjs:5); TAGS (30 entries) and ATTRS (21 entries) are the same lists; E5.2 pins both with exact regexes (evals/cases.mjs:489-490) and passed this session.
+   - Sweep over public/app.js, dom.mjs, session.mjs, view.mjs, scenarios.mjs, format.mjs for `innerHTML|outerHTML|insertAdjacent|document.write|eval(|new Function|localStorage|sessionStorage|cookie|import(|location|navigator|DOMParser|createContextualFragment|XMLHttp|WebSocket|sendBeacon`: no hits. Only `.href` is app.js:31 (object URL the page built). Only `fetch(` is app.js:70 (`/version.json`, same origin).
+   - New redesign pieces, each user-controlled value is a `v()` or `t()` text node: hero (view.mjs:43-53, supplier name via `supplier()`), cost grid (79-97, line names and amounts), audit log (152-178), sidebar facts (14-32). No new tag or attribute is introduced; `value` and `aria-pressed` carry only engine ids, fixed labels or fixed tab ids.
+2. Tab value cannot inject. PASS.
+   - app.js:50-54: `tab = b.value`. The only buttons with `data-action="tab"` are built at view.mjs:283-284 from the constant TABS (view.mjs:290: compare, costs, approve, log). No user text can become a button value.
+   - view.mjs:280 `const on = TABS.some(([id]) => id === data.tab) ? data.tab : 'compare'` allow-lists the value before it is used in `class: app on-${on}` (282) and `pane-${id}` (281, ids from TABS). Anything else falls back to `compare`.
+   - app.js:52 `mount.querySelector(\`.pane-${tab}\`)` uses a value that is always a TABS id; it only reads and scrolls. Nothing user-typed reaches a selector.
+   - style.css:41-42 hides panes with `display: none`; hidden panes stay in the tree, so hidden inputs are not focusable and no content is removed from the page. Not a security issue (print: style.css:122-128 shows only `.pane-approve` and the print summary).
+3. Refusals never echo typed or pasted text. PASS.
+   - app.js:24-26 `refuse` passes only `err.code`, and only when `err.name === 'Refusal'`; otherwise `UNKNOWN_ERROR`.
+   - view.mjs:262-265 `buildStatus` shows `code(status.code)` (format.mjs:17 accepts only `^[A-Z_]{1,40}$`, else UNKNOWN_ERROR) plus `SAY[code]`, a fixed sentence. The two new sentences, ALREADY_APPROVED (view.mjs:253) and NOTHING_TO_CHECK (view.mjs:260), are constants with no variables.
+   - New refusal sources are constants: engine message `'this run already has an approval'` (src/engine/index.mjs:403, never shown to the page); app.js:41 builds `{ name: 'Refusal', code: 'NOTHING_TO_CHECK' }` without reading the text into the message. The empty check at app.js:41 runs after the size checks and before `session.checkLedger`, so empty text never reaches the engine.
+   - Residual, not a finding: `SAY[status.code]` is a plain-object lookup, so a code like `constructor` would index inherited members. Only fixed engine codes arrive here (`code()` and the Refusal name gate), none are user text. Fix if desired: build SAY with `Object.hasOwn`.
+4. ALREADY_APPROVED (265e9fd). PASS.
+   - src/engine/index.mjs:403 (and the identical public/engine/index.js:403; `cmp src/engine/index.mjs public/engine/index.js` printed no difference this session): refuses when any APPROVAL follows the run. It sits before INPUTS_CHANGED and before anything is appended, so a refused second approval leaves the ledger unchanged. E2.16 asserts `unchanged(L, go(['EXPIRED']), 'ALREADY_APPROVED')` (evals/cases.mjs:299). It narrows the gate; it cannot widen it. The export path (approvedTail, index.mjs:457) is untouched. Spec section 11 line and evals/CASES.md updated per the commit.
+5. QA fixes (be2cca6). PASS.
+   - app.js:41 NOTHING_TO_CHECK, see check 3. The 5,000,000 character caps at app.js:38 and 40 are intact and still run first.
+   - Sticky status: style.css:104 `#status { position: sticky; bottom: 1rem; z-index: 3; }` and `.main, .side { min-width: 0; }` (style.css:16). Presentation only. `#status` is filled with the same `buildStatus` output.
+6. vercel.json copy (33ed7b0). PASS.
+   - .github/workflows/gate.yml:31-34: `cp vercel.json public/vercel.json`. The source file contains only `outputDirectory`, `buildCommand`, `git.deploymentEnabled` and the five headers (vercel.json:1-14): no key, token, URL or account id. Nothing else is copied: no wildcard, no `.env`, no `.vercel/`. The deploy command uploads `public` only (gate.yml:41).
+   - Exposure check: `git check-ignore -v public/vercel.json` printed `.gitignore:6`, and `git ls-files public` lists 11 files, none named vercel.json, so it cannot be committed by accident. Preview evidence: `/vercel.json` returned 404 and `/` and `/version.json` carried all five headers (slice-6-qa.md:21). Even if it were served, it holds only public header values.
+   - The copy runs in the deploy job only, after the evals job passes and only on `push` (gate.yml:19-20).
+7. CI and the token. PASS.
+   - VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID are in the job `env` block (gate.yml:23-26) from `secrets.*`. The token is used once, as `--token "$VERCEL_TOKEN"` in the deploy step (gate.yml:41), referenced as a shell variable, not interpolated as `${{ }}` into the script. GitHub masks it in logs. The copy step and stamp step do not print env. `permissions: contents: read` (gate.yml:7). Pull-request runs execute only the evals job (no secrets). `git diff 978696b..HEAD -- .github` changes only the stamp step.
+   - Secret sweep `grep -rnIiE "(api[_-]?key|secret|passw(or)?d|bearer|BEGIN [A-Z ]*PRIVATE|sk-[A-Za-z0-9]{10,}|ghp_|AKIA|vcp_)" public .github vercel.json scripts evals/run.mjs src`: hits the variable names in gate.yml:2, 24-26 (no values) and the two changed engine lines (index.mjs:403, public/engine/index.js:403, matched on a word inside the refusal text, not a secret) plus two false matches in public/scenarios.mjs:12 and public/tokens.css:1 (a date and a comment). No key, token or password value anywhere. No email address or phone number in public, .github, vercel.json or src/engine.
+8. Network and external URLs. PASS. `grep -nE "url\(|@import|expression|https?://|//[a-z0-9.-]+\.[a-z]{2,}/"` over public/*.css, *.js, *.mjs, index.html, vercel.json and gate.yml printed nothing. The theme files (tokens.css, style.css) have no url(), @import, font file or image. `git ls-files public` shows 11 files, no image or font. No new network call; the only fetch is `/version.json`.
+9. CSP still fits. index.html has one script tag (`src="./app.js"`), no style tag or attribute, no event attribute (grep result: line 29 only). The new CSS is a same-origin sheet, so `style-src 'self'` holds. vercel.json is unchanged since the first review.
+10. Dependencies. package.json unchanged, still no dependencies, no lockfile; `npm audit` does not apply. CI uses `vercel@69.5.0` pinned, run by `npx --yes` in the deploy job only (see LOW-8 for action tags).
+11. Trademark and honesty. PASS. Banner, footer and no-Slip-logo wording unchanged (index.html diff since 978696b is empty). The redesign copies no logo, font or image: tokens.css:1-3 says only the accent color and radii came from the public stylesheet.
+12. Privacy. PASS. Only Lakshya is named in the changed files; the contact is "the sourcing lead". PRIVATE_NOTES.md is git-ignored (`.gitignore:7`). I took every 5-character-or-longer word in it that does not appear anywhere in the main tree (9 words) and searched every file changed on slice-6 against main or since 978696b: no hits (terms withheld).
+13. Em-dashes. PASS. A perl scan for U+2014 and U+2013 over every file changed since 978696b and over public/ files changed against main printed nothing; the same scan on this file before my edit was empty.
+14. Untracked files. `git status --short` shows `.claude/launch.json`, `Lakshya_Jain_Resume_Base_Dec2026.pdf` and `reviews/audit/slice-6.md` untracked and nothing staged. Unchanged from first review check 8: stage by name.
+
+### Harness gate (npm run evals, this session)
+
+```
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           18/18   18/18     15     15        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    9/9     -         6      0         2 cases GREEN
+E6   Ledger          10/10   -         10     10        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+Gate: PASS (0 gating set(s) or case(s) below floor)
+```
+
+E5.6 now passes (9/9 in E5); the first review had it failing because the stranger-loop file did not yet exist.
+
+### Line references that moved since the first review
+
+| First review cited | Now |
+| --- | --- |
+| src/engine/index.mjs:437 csvText | 438 |
+| index.mjs:445 csvCells | 446 |
+| index.mjs:456-457 approvedTail | 457-458 |
+| index.mjs:470-474 release | 471-475 |
+| index.mjs:493-505 text columns | 493-506 |
+| index.mjs:513 CSV file name | 514 |
+| index.mjs:596 FORBIDDEN_CHARS, 600 NAME_BAD | 597, 601 |
+| index.mjs:603 T.text120 | 604 |
+| index.mjs:609-626 schemas, 668-689 verify reasons, 697/699 caps | 610-627, 669-690, 698/700 |
+| index.mjs:61 APPROVED WeakSet, 386-387 constants | unchanged (before line 403) |
+| public/engine/index.js, same numbers | same shifts as src (copy is identical) |
+| evals/cases.mjs:527 apostrophe removal | 528 |
+| public/dom.mjs:5-9 | 5-11 (file unchanged since 978696b, now 13 lines) |
+| public/app.js:17-19 refuse | 22-26 |
+| public/app.js:27-31 download | 28-33 |
+| public/app.js:37 file size, 39 length | 38, 40 |
+| public/app.js:55 window.print | 64 |
+| public/app.js:62 fetch | 70 |
+| public/view.mjs:6 `at` (LOW-4) | 6 (unchanged) |
+| view.mjs SAY table and buildStatus | 243-265 |
+| view.mjs ledgerTools | 215-233 |
+| vercel.json:6-12 headers | 6-12 (unchanged) |
+
+Where the first review wrote a line in app.js or view.mjs that was measured before 978696b was committed, the table gives the HEAD location.
+
+### What I did not check in the delta
+- No browser: the sticky status, tab switching and print layout were not clicked by me; the QA report covers them in a browser.
+- Production response headers (LOW-7).
+- The CI run itself: I read gate.yml and the commit, not a GitHub Actions log.
+
+## Builder response to the delta review (2026-12-19)
+
+| Finding | What was done |
+| --- | --- |
+| LOW-6 copy check fooled by a comment | Fixed. evals/run.mjs now needs the copy line uncommented at step indent and before the deploy command. Seen: real gate.yml passes; the same file with the line commented out fails the gate (scratch test, file restored). |
+| LOW-7 production headers | Open for slice 7: curl -sI the production URL after the first deploy from main. |
+| LOW-8 actions pinned by tag | Carried: pin actions/checkout and actions/setup-node to commit SHAs at the next workflow edit. |

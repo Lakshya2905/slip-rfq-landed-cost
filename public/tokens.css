@@ -1,5 +1,5 @@
-/* Light theme (Lakshya, 2026-12-18: the dark site palette did not look right). The accent indigo #4f5ee8 and the
-   radii come from the public stylesheet of the site named in the banner (spec section 11, slice 5); the light
+/* Light theme (spec section 11, "Light theme replaces Slip's look", Lakshya 2026-12-19). The accent indigo #4f5ee8 and
+   the radii come from the public stylesheet of the site named in the banner (spec section 11, slice 5); the light
    neutrals are chosen here. Every text pair passes 4.5:1 contrast. No fonts, logo or images copied. */
 :root {
   --bg: #f7f7f8;

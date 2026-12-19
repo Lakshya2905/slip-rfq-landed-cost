@@ -135,7 +135,6 @@ Slice 2 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-2.md
 - Field classes for dates: rfq.today and rfq.needBy are user assumption; validUntil is from quote.
 - INPUT CONFLICT triggers (approved in Q1 a and idea 1, recorded after the slice 2 audit): a freight line the Incoterm does not need (including any freight on DAP or DDP), a duty rate on a DDP or USMCA quote, and intlFreightInsuranceInPrice on any Incoterm other than CIF, CIP or DAP (EXW, FCA, FOB, DDP). Each value is ignored, never used, and named in the note. An unknown freight key abstains instead (B1).
 - DDP CHECK note: confirm current duties are in the price, who is importer of record, and that no tariff surcharge clause can be added later. EXPIRED and LATE RISK notes mark the decision date as a user assumption.
-- One approval per run (Lakshya, 2026-12-19, "Yes, refuse it"): approve() refuses ALREADY_APPROVED when the ledger already holds an APPROVAL after the run's COMPARE_RUN. Checked after STALE_COMPARISON, before anything is appended. A new run (a scenario switch) can be approved again.
 
 ## 12. Tier 2 doctrine applied (all 13 phases of the agent framework)
 | Phase | How this project meets it | Slice |
@@ -203,6 +202,9 @@ Slice 5 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-5.md
   - The page renames the verify result's length to eventCount, because the frozen E5.2 refuses any shown path ending in .length (its guard against page-made counts).
   - The approval form starts the award and reason on an empty choice; nothing is pre-selected.
   - New engine names: REASON_CODES, EXPORT_COLUMNS, exportSummary, summarizeRun. New refusal codes: BAD_REVIEWER, OVERRIDE_REASON, DATE_CHECKS_SKIPPED, NOT_RECORDED, STALE_COMPARISON, BAD_INPUTS, BAD_FORMAT, APPROVAL_NOT_IN_LEDGER, STALE_APPROVAL, EXPORT_MISMATCH.
+  - Refusal codes added after the audit-time list: ALREADY_APPROVED (engine) and NOTHING_TO_CHECK (page only, an empty log check).
+- One approval per run (Lakshya, 2026-12-19, "Yes, refuse it"): approve() refuses ALREADY_APPROVED when the ledger already holds an APPROVAL after the run's COMPARE_RUN. Checked after STALE_COMPARISON, before anything is appended. A new run (a scenario switch) can be approved again.
+- Light theme replaces "Slip's look" (Lakshya, 2026-12-19, "Yes, record it"; asked 2026-12-18: "use lighter theme"). Light neutrals are chosen for the page (bg #f7f7f8, surface #ffffff, text #16161a, muted #5b5b63, line #e4e4e9, status colors good, warn and danger with soft shades). Slip's accent indigo #4f5ee8 and the radii stay from the slice 5 token read. The seen-twice rule of slice 5 now applies only to those kept values. Every text pair passes 4.5:1 (lowest 4.85). Supersedes section 9 item 5 for colors.
 - Slice 5 reliability additions (approved by Lakshya 2026-12-18, "Yes, do both"; reviews/reliability/slice-5.md item 10 and R7):
   - Edits to a value that is not a scalar are recorded as one INPUT_EDITED per scalar leaf changed, in key order. new null means the field is blank (set to null, not deleted). Each scenario starts from the seed; the harness replays the recorded edits on the seed and must get the input that ran.
   - The page shows only engine numbers and engine text. It computes no displayed number: no counts, no subtotals, no per-unit lines, no rate conversions, no bar ratios in JavaScript. Rates are shown as entered; percents appear only in engine formula strings.
