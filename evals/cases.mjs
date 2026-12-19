@@ -665,7 +665,7 @@ export const cases = [
         ['INPUT_EDITED', { field: 'incoterm', new: 'CIF', old: 'FOB-ish "sea" a\\b', scope: 'quote', target: 'B' }, '2026-12-21T09:00:00Z'],
         ['APPROVAL', { acknowledgedFlags: [], awardQuoteId: 'B', note: 'He said "ok" a\\b', outputHash: AB, reasonCodes: ['LOWEST_LANDED'], reviewer: 'Test Reviewer Zoë € \u{1F600}' }, '2026-12-21T09:05:00Z']];
       const L = e.createLedger(); for (const [t, p, a] of evs) L.append(t, p, a);
-      assert.equal(L.head(), '89758b11b8e60053a51f3850042b91396b586a97a89653d70c58ed795745ff46'); // slice 7 payload, printed by node evals/ledger-golden.mjs assert.equal(L.head(), g.head); assert.equal(L.toJsonl(), g.jsonl);
+      assert.equal(L.head(), '89758b11b8e60053a51f3850042b91396b586a97a89653d70c58ed795745ff46'); assert.equal(L.head(), g.head); assert.equal(L.toJsonl(), g.jsonl); // slice 7 payload, head printed by node evals/ledger-golden.mjs
       const R = e.createLedger(); for (const [t, p, a] of evs) R.append(t, Object.fromEntries(Object.entries(p).reverse()), a);
       assert.equal(R.head(), g.head, 'key order of the input must not matter');
       const nul = Object.create(null); nul.x = 1;
@@ -949,6 +949,13 @@ export const cases = [
         nre: null, nreAmortizationQty: null, depositPct: null, daysPaidEarly: null, validUntil: null });
       const half = e.parseQuoteForm({ ...FORM_A, unitPrice2: '' }, fx).quote; assert.deepStrictEqual(clone(half.priceBreaks), [{ minQty: 500, unitPrice: 1350 }, { minQty: 1000, unitPrice: null }]);
       const rh = e.compare(s.rfq, [{ id: 'H', ...clone(half) }], s.assumptions); assert.ok(rh.abstained.some((a) => a.id === 'H' && a.needs.includes('priceBreaks'))); assert.equal(rh.results.H, undefined);
+      // R11 self-check: the text shift gives the exact millionths for every percent to two decimals and for random four-decimal ones.
+      const millionths = (txt) => { const [w, f = ''] = txt.split('.'); return BigInt(w + f.padEnd(4, '0')); };
+      const pctTexts = Array.from({ length: 10001 }, (x, i) => `${Math.floor(i / 100)}.${String(i % 100).padStart(2, '0')}`);
+      let seedR = 7; const rnd = () => (seedR = (seedR * 48271) % 2147483647);
+      for (let i = 0; i < 2000; i++) pctTexts.push(`${rnd() % 1000000000}.${String(rnd() % 10000).padStart(4, '0')}`);
+      for (const txt of pctTexts) { const got = e.parseQuoteForm({ ...FORM_A, dutyMfnPct: txt }, fx).quote.dutyRate.mfn;
+        assert.equal(BigInt(Math.round(got * 1e6)), millionths(txt), `percent ${txt}`); }
       const oneDuty = e.parseQuoteForm({ ...FORM_A, dutyAdditionalPct: '' }, fx).quote; assert.deepStrictEqual(clone(oneDuty.dutyRate), { mfn: 0.028, additional: null });
       // A copy of A typed through the form costs exactly what A costs (E1.1), and DDP typed with duty blank gets no false INPUT CONFLICT.
       const ra = e.compare(s.rfq, [{ id: 'U1', ...clone(p.quote) }], s.assumptions); assert.equal(ra.results.U1.totalLanded, 12831451); assert.equal(ra.results.U1.unitLanded, 256.629);
@@ -988,6 +995,9 @@ export const cases = [
       const heroText = walk(elems(tree).find((n) => n.attrs?.class === 'hero')).map((n) => n.from);
       for (const id of ['A', 'U1']) assert.ok(heroText.includes(`input.quotes.${st.input.quotes.findIndex((q) => q.id === id)}.supplier`), `hero must name ${id}`);
       assert.ok(!walk(elems(tree).find((n) => n.attrs?.class === 'pane pane-add')).some((n) => MONEY.has(n.fmt)), 'the add pane shows no money');
+      // R3: a run that did not finish still shows the remove button for every added quote.
+      const errTree = PAGE.buildView({ ...st, output: undefined, error: { code: 'TEST_HALT', stage: 'cost' } });
+      assert.deepEqual(action(errTree, 'remove-quote').map((n) => n.attrs.value), ['U1'], 'error view must keep the remove buttons');
       const seedRun = L.entries()[4].payload;
       // 3. Remove U1: QUOTE_REMOVED with the same hash, and the new run equals the seed run.
       S.removeQuote('U1', AT); const rm = L.entries().at(-6); assert.equal(rm.type, 'QUOTE_REMOVED'); assert.deepEqual({ ...rm.payload }, { ...added.payload });

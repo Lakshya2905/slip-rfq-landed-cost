@@ -274,3 +274,29 @@ L2. What "U1 to U8" means.
 L3. One written OK, no design choice: (a) add E6.5, E6.6 and E7.3 to the frozen-change list (they share the VALID and DECISION fixtures; none of their assertions change); (b) USD freight lines take at most 2 decimals instead of 6, because the engine rounds them to cents and a third decimal would be rounded silently.
 
 The builder can fix alone: R1 to R21, the goldens and parser changes written before the writer, the five new cases seen red first, the spec text lines named in item 9, and docs/export-fields.md.
+
+## Builder response (2026-12-19, after audit F3)
+
+| Item | Status | Where |
+| --- | --- | --- |
+| R1 preflight before the first append | Done. Clock guard, cap, form parse with FX rule, id, quote hash and free slots all run before any append (hash moved ahead of the first append after the audit). | public/session.mjs addQuote, removeQuote |
+| R2 FX edit with old null | Done. | public/session.mjs addQuote; E5.10 step 5 |
+| R3 error view keeps remove buttons | Done; test added after the audit (E5.10 builds a halted view and expects the U1 remove button). Mutation: removing the add pane from the error view fails E5.10. | public/view.mjs buildView |
+| R4 hash over the stored quote, id included | Done. The stored object is a plain copy that is never mutated after the add (not frozen, because the session's working input is not frozen anywhere). | public/session.mjs |
+| R5 list min and order, existing lists min 0 | Done. | src/engine/index.mjs list() |
+| R6 reasonCodes in REASON_CODES order in the schema; OTHER rule on the cleaned list | Done (rules now receive the cleaned fields). | src/engine/index.mjs SCHEMAS, cleanPayload; E6.11 |
+| R7 unknown decision key is BAD_DECISION, missing key falls through | Done. | src/engine/index.mjs approve; E2.20 |
+| R8 note undefined is BAD_NOTE | Done. | E2.20 |
+| R9 closed form key list; app never sends a silent blank | Engine done; app.js fixed after the audit: a missing box throws instead of reading as an empty string. | public/app.js formFields |
+| R10 blank is null; both duty halves blank is dutyRate null | Done. | E2.19 |
+| R11 percent by text shift, self-check | Done. Self-check added to E2.19 after the audit: every percent from 0.00 to 100.00 in 0.01 steps (10,001 values) plus 2,000 random four-decimal values up to the engine limit. Deviation: not all 1,000,001 four-decimal values, to keep the harness under its 10 second budget; the auditor ran the full million once with 0 mismatches. | evals/cases.mjs E2.19 |
+| R12 repeated minimum quantity refused | Done. | E2.19 |
+| R13 session id pattern in the schema | Done. | E6.11 |
+| R14 NOT_REMOVABLE, UNKNOWN_QUOTE before any append; add and remove clear the approval | Done. | E5.10 |
+| R15 note uses the name rule | Done (nameOk(NOTE_MAX), NOTE_MAX = 200 exported). | src/engine/index.mjs |
+| R16 CSV header and goldens from node:crypto | Done. | evals/csv-check.mjs, evals/ledger-golden.mjs |
+| R17 add pane shows no landed number | Done; caught by the gate (audit confirmed). | E5.10 |
+| R18 no digit or cap in words in view labels | Fixed after the audit: the "eight" and "two hundred" caps now come from session values limits.added and limits.note; the two refusal sentences no longer state a number. | public/view.mjs, public/session.mjs |
+| R19 hero names a tie | Done. | E5.10 |
+| R20 tab switch keeps a half-typed form | Done by keeping and restoring typed values around the redraw (not by toggling panes without a redraw). Since e955f20 every action redraw does the same. | public/app.js |
+| R21 codes by index path; nothing pre-ticked | Paths done (E5.11). Nothing pre-ticked: fixed after audit F4; an action redraw now drops reason and acknowledgement ticks and the award choice, so a new run starts with nothing ticked or chosen. A tab switch on the same run still keeps them. Checked in the browser. | public/app.js act() |

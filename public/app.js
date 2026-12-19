@@ -30,7 +30,7 @@ function refuse(err) {
 function act(fn, clear) {
   try {
     const typed = keepTyped(); fn(); render(status, buildStatus(null)); show();
-    for (const k of typed.keys()) if (clear && k.startsWith(clear)) typed.delete(k);
+    for (const k of typed.keys()) if (k.includes('=') || k === 'award' || (clear && k.startsWith(clear))) typed.delete(k); // reason and ack ticks, and the award, are never carried over
     restoreTyped(typed); return true;
   } catch (err) { refuse(err); return false; }
 }
@@ -52,7 +52,11 @@ function restoreTyped(m) {
   for (const x of mount.querySelectorAll('input, select, textarea')) if (m.has(keyOf(x))) { if (x.type === 'checkbox') x.checked = m.get(keyOf(x)); else x.value = m.get(keyOf(x)); }
 }
 // The form's text goes to the engine as typed; the engine parses it (no number is read here).
-const formFields = () => Object.fromEntries(engine.FORM_FIELDS.map((k) => [k, k === 'usmcaQualifies' ? document.getElementById(`f-${k}`)?.checked === true : val(`f-${k}`)]));
+const formFields = () => Object.fromEntries(engine.FORM_FIELDS.map((k) => {
+  const x = document.getElementById(`f-${k}`);
+  if (!x) throw new Error('the form is missing a box'); // never a silent blank (reliability slice-7 R9)
+  return [k, k === 'usmcaQualifies' ? x.checked : x.value];
+}));
 
 async function check() {
   const file = document.getElementById('ledger-file')?.files?.[0];

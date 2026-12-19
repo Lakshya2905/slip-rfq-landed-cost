@@ -38,6 +38,7 @@ export function createSession(engine, base, scenarios = SCENARIOS, options = {})
     currentEdits: currentEdits.slice(), reasonCodes: engine.REASON_CODES,
     addedIds: input.quotes.filter((q) => !seedIds.includes(q.id)).map((q) => q.id),
     lists: { currency: engine.CURRENCIES, incoterm: engine.INCOTERMS, mode: engine.QUOTE_MODES },
+    limits: { added: MAX_ADDED, note: engine.NOTE_MAX },
   });
   const rerun = (at) => {
     approved = null; lastExport = null; summaryExport = null;
@@ -77,12 +78,13 @@ export function createSession(engine, base, scenarios = SCENARIOS, options = {})
       if (input.quotes.length - seedIds.length >= MAX_ADDED) refuse('ADD_LIMIT', 'at most eight added quotes at once');
       const { quote, fx } = engine.parseQuoteForm(fields, { fx: input.assumptions.fx });
       const q = { id: `U${added + 1}`, ...structuredClone(quote) };
+      const quoteHash = hashOf(q); // built before the first append (reliability slice-7 R1)
       room((fx ? 1 : 0) + 1 + RUN_EVENTS);
       if (fx) {
         ledger.append('INPUT_EDITED', { scope: 'assumption', target: null, field: `fx.${fx.code}`, old: null, new: fx.rate }, at);
         input.assumptions.fx[fx.code] = fx.rate;
       }
-      ledger.append('QUOTE_ADDED', { quoteId: q.id, quoteHash: hashOf(q) }, at);
+      ledger.append('QUOTE_ADDED', { quoteId: q.id, quoteHash }, at);
       input.quotes.push(q); added += 1;
       rerun(at);
       return state();
@@ -93,8 +95,9 @@ export function createSession(engine, base, scenarios = SCENARIOS, options = {})
       if (seedIds.includes(id)) refuse('NOT_REMOVABLE', 'the seed quotes cannot be removed');
       const i = input.quotes.findIndex((q) => q.id === id);
       if (i < 0) refuse('UNKNOWN_QUOTE', 'no such added quote');
+      const quoteHash = hashOf(input.quotes[i]);
       room(1 + RUN_EVENTS);
-      ledger.append('QUOTE_REMOVED', { quoteId: id, quoteHash: hashOf(input.quotes[i]) }, at);
+      ledger.append('QUOTE_REMOVED', { quoteId: id, quoteHash }, at);
       input.quotes.splice(i, 1);
       rerun(at);
       return state();

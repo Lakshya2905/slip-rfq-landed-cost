@@ -439,6 +439,7 @@ export const EXPORT_COLUMNS = Object.freeze(['rfq_id', 'quote_id', 'supplier_nam
 const LINE_COLUMNS = [['goods_usd', 'Goods'], ['freight_usd', 'Freight'], ['insurance_usd', 'Insurance'], ['duty_usd', 'Duty'], ['mpf_usd', 'MPF'], ['hmf_usd', 'HMF'],
   ['broker_fee_usd', 'Broker fee'], ['tooling_nre_usd', 'Tooling / NRE'], ['payment_terms_usd', 'Payment terms'], ['in_transit_carrying_usd', 'In-transit carrying']];
 const AFTER_RUN = new Set(['FLAG_ACKNOWLEDGED', 'OVERRIDE', 'APPROVAL', 'EXPORT']);
+export const NOTE_MAX = 200; // characters in an approval note (spec section 11, slice 7)
 const DECISION_KEYS = ['reviewer', 'reasonCodes', 'note', 'awardQuoteId', 'acknowledgedFlags'];
 // Quotes added through the form get session ids U1, U2, ... (spec section 11, slice 7, Lakshya L2a); the CSV labels them USER ENTERED (L1a).
 const USER_ID = /^U[1-9][0-9]{0,8}$/;
@@ -491,7 +492,7 @@ export function approve(comparison, decision, options) {
   const codes = plainList(reasonCodes);
   if (!codes || codes.length < 1 || codes.length > REASON_CODES.length || !codes.every((c) => REASON_CODES.includes(c))) throw new Refusal('BAD_REASON_CODE', 'tick 1 to 7 of the listed reasons, each once');
   const reasons = REASON_CODES.filter((c) => codes.includes(c)); // one set, one order
-  if (typeof note !== 'string' || (note !== '' && !nameOk(200)(note))) throw new Refusal('BAD_NOTE', 'the note must be one line of up to 200 characters with no tab, control character, or space at the start or end');
+  if (typeof note !== 'string' || (note !== '' && !nameOk(NOTE_MAX)(note))) throw new Refusal('BAD_NOTE', 'the note must be one line of up to 200 characters with no tab, control character, or space at the start or end');
   if (note === '' && reasons.includes('OTHER')) throw new Refusal('NOTE_REQUIRED', 'reason OTHER needs a note');
   const award = comparison.ranked.find((x) => x.id === awardQuoteId);
   if (!award) throw new Refusal('AWARD_NOT_RANKED', 'the awarded quote must be ranked');
@@ -734,7 +735,7 @@ const SCHEMAS = Object.assign(Object.create(null), {
   INPUT_EDITED: { scope: oneOf('quote', 'rfq', 'assumption'), target: (v, p) => (p.scope === 'quote' ? T.id(v) : v === null), field: T.path, old: T.scalar, new: T.scalar },
   COMPARE_RUN: { inputsHash: T.hash64, outputHash: T.hash64, rankedIds: list(T.id, 1000), flagCount: T.count },
   FLAG_ACKNOWLEDGED: { quoteId: T.id, flag: T.flagName },
-  APPROVAL: { reviewer: T.reviewer, reasonCodes: list((v) => REASON_CODES.includes(v), 7, 1, REASON_CODES), note: (v, p) => (v === '' ? !p.reasonCodes.includes('OTHER') : nameOk(200)(v)),
+  APPROVAL: { reviewer: T.reviewer, reasonCodes: list((v) => REASON_CODES.includes(v), 7, 1, REASON_CODES), note: (v, p) => (v === '' ? !p.reasonCodes.includes('OTHER') : nameOk(NOTE_MAX)(v)),
     awardQuoteId: T.id, acknowledgedFlags: list(T.flagName, 9), outputHash: T.hash64 },
   EXPORT: { format: oneOf('csv', 'summary', 'dry-run'), approvalSeq: (v) => T.count(v) && v < 10_000, rowCount: T.count, fileHash: T.hash64 },
   OVERRIDE: { quoteId: T.id, field: T.path, old: T.scalar, new: T.scalar, reasonCodes: list(T.reasonCode, 7, 1) },
