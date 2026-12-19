@@ -7,6 +7,9 @@ import { randomQuotes, rng } from './gen.mjs';
 import { golden as ledgerGolden } from './ledger-golden.mjs';
 import { golden as pipelineGolden } from './pipeline-golden.mjs';
 import { exactLanded } from './exact.mjs';
+import { readdirSync } from 'node:fs';
+// Page modules (slice 5). Missing modules make E5.2 fail, never the whole harness.
+const PAGE = await Promise.all(['view', 'scenarios', 'format'].map((n) => import(`../public/${n}.mjs`))).then((ms) => Object.assign({}, ...ms)).catch(() => null);
 
 const todo = (what) => () => { throw new Error(`TODO: ${what}`); };
 const clone = (x) => structuredClone(x);
@@ -59,6 +62,88 @@ const pipe = (e, s, opts = {}, quotes = s.quotes, L = e.createLedger()) => ({ L,
 const counted = (q, field) => { const v = q[field]; const c = { n: 0 }; Object.defineProperty(q, field, { get() { c.n++; return v; }, enumerable: true, configurable: true }); return c; };
 const deepFrozen = (o) => o === null || typeof o !== 'object' || (Object.isFrozen(o) && Object.values(o).every(deepFrozen));
 const DECISION = { reviewer: 'Test Reviewer', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] };
+// E5 page helpers (slice 5; reviews/reliability/slice-5.md items 2, 3 and 5).
+const BANNER = 'Concept prototype by Lakshya Jain. Synthetic data. Not built by or for Slip Robotics. Rates illustrative, verify with your customs broker.';
+const pub = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+// "$1,234.56" or "$256.6290" back to an integer of cents or ten-thousandths. Only one token per node.
+const parseBack = (t) => { const m = /^\$(\d{1,3}(?:,\d{3})*)\.(\d{2}|\d{4})$/.exec(t); assert.ok(m, `not one money token: ${t}`); return BigInt(m[1].replaceAll(',', '') + m[2]); };
+const tenK = (x) => { const [w, f = ''] = String(x).split('.'); return BigInt(w + f.padEnd(4, '0')); };
+const atPath = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
+// Literals for the three scenarios (reliability slice-5 item 1, checked against the engine and exact.mjs in this session).
+const SCEN = {
+  seed: { ranked: ['B', 'C', 'A', 'D'], abstained: [], events: 5, flags: { A: ['FX EXPOSURE'], B: [], C: ['USMCA CHECK'], D: ['DDP CHECK'], _rfq: [] } },
+  S1: { ranked: ['B', 'C', 'D'], abstained: [{ id: 'A', needs: ['dutyRate.mfn', 'dutyRate.additional'] }], events: 7, flags: { A: ['NEEDS INPUT'], B: [], C: ['USMCA CHECK'], D: ['DDP CHECK'], _rfq: [] } },
+  S2: { ranked: ['B', 'C', 'A', 'D'], abstained: [], events: 6, flags: { A: ['FX EXPOSURE'], B: [], C: ['USMCA CHECK'], D: ['DDP CHECK'], _rfq: [] } },
+  S3: { ranked: ['B', 'C', 'A', 'D'], abstained: [], events: 6, flags: { A: ['FX EXPOSURE', 'LATE RISK'], B: ['EXPIRED', 'LATE RISK'], C: ['USMCA CHECK'], D: ['DDP CHECK'], _rfq: [] } },
+};
+// Expected numbers keyed by quote and field, from sources that are not the engine: E1_KEY for the seed, exact.mjs for the scenarios.
+function expectedKeys(scId, input) {
+  const m = new Map(); const L = SCEN[scId].ranked;
+  const brk = (q, Q) => q.priceBreaks.filter((b) => b.minQty <= Q).sort((a, b) => b.minQty - a.minQty)[0].unitPrice;
+  const fxOf = (q) => (q.currency === 'USD' ? 1 : input.assumptions.fx[q.currency]);
+  const facts = L.map((id) => {
+    const q = input.quotes.find((x) => x.id === id);
+    if (scId === 'seed') { const k = E1_KEY[id]; return { id, q, Q: k.qty, lines: Object.fromEntries(Object.entries(k.lines).map(([n, v]) => [n, BigInt(v)])), total: BigInt(k.total), unit: tenK(k.unit), memo: BigInt(k.memo ?? 0), stickerKey: tenK(k.sticker) }; }
+    const x = exactLanded(input.rfq, q, input.assumptions); return { id, q, Q: x.orderQty, lines: x.lines, total: x.total, unit: x.unitTenThousandths, memo: x.memo };
+  });
+  // Sticker: unit price / FX in ten-thousandths, half-up, from millionths (exact).
+  for (const f of facts) { const p = BigInt(Math.round(brk(f.q, f.Q) * 1e6)), fx = BigInt(Math.round(fxOf(f.q) * 1e6)); f.sticker = (2n * p * 10000n + fx) / (2n * fx); f.pM = p; f.fxM = fx; if (f.stickerKey !== undefined) assert.equal(f.sticker, f.stickerKey, `harness sticker differs from E1_KEY for ${f.id}`); }
+  const rank = (cmp) => new Map(facts.map((a) => [a.id, 1 + facts.filter((b) => cmp(b, a) < 0).length]));
+  const lr = rank((a, b) => (a.total * BigInt(b.Q) < b.total * BigInt(a.Q) ? -1 : a.total * BigInt(b.Q) > b.total * BigInt(a.Q) ? 1 : 0));
+  const sr = rank((a, b) => (a.pM * b.fxM < b.pM * a.fxM ? -1 : a.pM * b.fxM > b.pM * a.fxM ? 1 : 0));
+  for (const f of facts) {
+    for (const [n, v] of Object.entries(f.lines)) m.set(`${f.id}|line:${n}`, v);
+    m.set(`${f.id}|total`, f.total); m.set(`${f.id}|unit`, f.unit); m.set(`${f.id}|sticker`, f.sticker); m.set(`${f.id}|memo`, f.memo);
+    m.set(`${f.id}|landedRank`, BigInt(lr.get(f.id))); m.set(`${f.id}|stickerRank`, BigInt(sr.get(f.id)));
+  }
+  return m;
+}
+// Walk the view tree (no browser library). Text nodes carry { text, from, fmt }; element attrs carry the context.
+function walk(node, ctx = {}, out = []) {
+  if (node.text !== undefined) { out.push({ ...node, ctx }); return out; }
+  assert.ok(node && typeof node.tag === 'string', `view node is neither text nor an element: ${JSON.stringify(node).slice(0, 60)}`);
+  const next = { ...ctx }; for (const [k, v] of Object.entries(node.attrs ?? {})) if (k.startsWith('data-')) next[k.slice(5)] = v;
+  for (const c of node.children ?? []) walk(c, next, out);
+  return out;
+}
+const MONEY = new Set(['cents', 'unit']);
+function checkTree(tree, data, expected, scId) {
+  const nodes = walk(tree); const hits = new Map();
+  for (const n of nodes) {
+    if (n.from == null) { assert.ok(!/\d/.test(n.text), `static text with a digit: "${n.text}"`); continue; }
+    assert.ok(!/(^|\.)length$/.test(n.from), `page shows a count it computed: ${n.from}`);
+    if (n.fmt === 'int') assert.match(n.from, /\.(landedRank|stickerRank|seq)$/, `integer node is not a rank or a ledger seq: ${n.from}`);
+    const v = atPath(data, n.from);
+    if (n.fmt === 'raw' || n.fmt === 'date' || n.fmt === 'time' || n.fmt === 'int') assert.equal(n.text, String(v), `${n.from} not shown as written`);
+    else if (n.fmt === 'hash') assert.equal(n.text, v.slice(0, 8));
+    else if (n.fmt === 'cents') assert.equal(parseBack(n.text), BigInt(v), `${n.from} does not parse back`);
+    else if (n.fmt === 'unit') assert.equal(parseBack(n.text), tenK(v), `${n.from} does not parse back`);
+    else assert.fail(`unknown fmt ${n.fmt}`);
+    if (MONEY.has(n.fmt) || (n.fmt === 'int' && n.ctx.field?.endsWith('Rank'))) {
+      assert.ok(n.ctx.quote && n.ctx.field, `number with no quote or field context: ${n.from}`);
+      assert.ok(!SCEN[scId].abstained.some((a) => a.id === n.ctx.quote), `abstained quote ${n.ctx.quote} shows a number`);
+      const key = `${n.ctx.quote}|${n.ctx.field === 'amount' ? `line:${n.ctx.line}` : n.ctx.field}`;
+      assert.ok(expected.has(key), `keyed check: unexpected number at ${key}`);
+      assert.equal(MONEY.has(n.fmt) ? parseBack(n.text) : BigInt(n.text), expected.get(key), `keyed check: ${scId} ${key}`);
+      hits.set(key, (hits.get(key) ?? 0) + 1);
+    }
+  }
+  for (const [k, v] of expected) if (v !== null) assert.equal(hits.get(k), 1, `completeness: ${scId} ${k} shown ${hits.get(k) ?? 0} times`);
+  const order = []; for (const n of nodes) if (n.ctx.field === 'landedRank' && !order.includes(n.ctx.quote)) order.push(n.ctx.quote);
+  assert.deepEqual(order, SCEN[scId].ranked, 'comparison table order');
+  // Rank change words must follow from the expected ranks (audit slice-5 N5).
+  for (const n of nodes.filter((x) => x.ctx.field === 'rankChange')) {
+    const l = expected.get(`${n.ctx.quote}|landedRank`), st = expected.get(`${n.ctx.quote}|stickerRank`);
+    assert.equal(n.text, l < st ? 'better landed than sticker' : l > st ? 'worse landed than sticker' : 'same as sticker', `rank change words for ${n.ctx.quote}`);
+  }
+  assert.equal(nodes.filter((x) => x.ctx.field === 'rankChange').length, SCEN[scId].ranked.length, 'rank change words missing');
+  // Review order (spec section 11): needs input first, then most flags, ties by landed rank.
+  const fc = (id) => SCEN[scId].flags[id].length;
+  const want = [...SCEN[scId].abstained.map((a) => a.id), ...SCEN[scId].ranked.map((id, i) => ({ id, i })).sort((a, b) => fc(b.id) - fc(a.id) || a.i - b.i).map((x) => x.id)];
+  assert.deepEqual(nodes.filter((n) => n.ctx.field === 'heading').map((n) => n.ctx.quote), want, 'review order');
+  for (const [id, fl] of Object.entries(SCEN[scId].flags)) assert.deepEqual(nodes.filter((n) => n.ctx.field === 'flag' && n.ctx.quote === id).map((n) => n.text), fl, `${scId} flags of ${id}`);
+  return nodes;
+}
 export const E1_KEY = {
   A: { qty: 500, lines: LINES(9507042, 315000, 29466, 2642958, 32932, 11884, 15000, 0, 58605, 218564), total: 12831451, unit: 256.629, sticker: 190.1408, memo: 85543 },
   B: { qty: 400, lines: LINES(8560000, 50000, 0, 232960, 28820, 10400, 15000, 0, 0, 145364), total: 9042544, unit: 226.0636, sticker: 214 },
@@ -279,8 +364,74 @@ export const cases = [
       assert.equal(r.ranked.find((x) => x.id === 'B').landedRank, r.ranked.find((x) => x.id === 'B2').landedRank); } },
 
   // E5 UI and exits (slice 5 and 6 add DOM checks; these fail until then).
-  { id: 'E5.1', set: 'E5', title: 'Banner visible on load', run: todo('DOM check of public/index.html banner text') },
-  { id: 'E5.2', set: 'E5', title: 'Every page number matches engine output', run: todo('DOM vs results/latest.json') },
+  { id: 'E5.1', set: 'E5', title: 'Banner visible on load', run: () => {
+      const html = pub('index.html');
+      const m = /<body[^>]*>\s*<div\b([^>]*)>([^<]*)<\/div>/.exec(html);
+      assert.ok(m, 'the first element in body is not a div'); assert.match(m[1], /\bid="banner"/, 'the first element is not the banner');
+      assert.equal(m[2], BANNER, 'banner text differs from spec 3.9');
+      assert.ok(!/\b(hidden|style|class)\b/.test(m[1]), 'banner has hidden, style or class');
+      assert.equal(html.split(BANNER).length, 2, 'banner text appears more than once');
+      const text = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+      assert.equal((text.match(/slip/gi) ?? []).length, 2, '"Slip" outside the banner and the footer line');
+      assert.ok(/Concept built by Lakshya Jain, not by Slip Robotics\./.test(text), 'footer line missing');
+      const css = ['tokens.css', 'style.css'].map(pub).join('\n');
+      assert.ok(!/#banner[^{]*\{[^}]*(display:\s*none|visibility:\s*hidden|opacity:\s*0(?![.\d])|font-size:\s*0(?![.\d]))/.test(css), 'CSS hides the banner');
+      const files = readdirSync(new URL('../public/', import.meta.url), { recursive: true });
+      assert.ok(!files.some((f) => /\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf)$/i.test(f)), 'image or font file in public/ (no logo rule)'); } },
+  { id: 'E5.2', set: 'E5', title: 'Every page number matches engine output', run: (e, s) => {
+      assert.ok(PAGE, 'public/view.mjs, scenarios.mjs or format.mjs is missing');
+      const { buildView, SCENARIOS, runScenario, cents, unitDollars } = PAGE;
+      for (const c of [0, 1, 99, 100, 101, 9507042, Number.MAX_SAFE_INTEGER]) assert.equal(parseBack(cents(c)), BigInt(c), `cents(${c})`);
+      for (const b of [null, -1, 1.5, NaN, '100', 1e21, undefined]) assert.throws(() => cents(b), `cents(${b}) must throw`);
+      assert.equal(unitDollars(256.629), '$256.6290'); assert.equal(unitDollars(0), '$0.0000');
+      for (const b of [null, -1, 1.23456, 1e21, NaN, '2']) assert.throws(() => unitDollars(b), `unitDollars(${b}) must throw`);
+      assert.deepEqual(SCENARIOS.map((x) => x.id), ['seed', 'S1', 'S2', 'S3']);
+      for (const sc of SCENARIOS) assert.ok(!/\d/.test(sc.label), `scenario label holds a hand-typed number: ${sc.label}`);
+      const base = { rfq: s.rfq, quotes: s.quotes, assumptions: s.assumptions };
+      for (const sc of SCENARIOS) {
+        const data = runScenario(e, base, sc, AT);
+        const replay = clone(base);
+        for (const ent of data.entries.filter((x) => x.type === 'INPUT_EDITED')) {
+          const p = ent.payload; const root = p.scope === 'quote' ? replay.quotes.find((q) => q.id === p.target) : p.scope === 'rfq' ? replay.rfq : replay.assumptions;
+          const ks = p.field.split('.'); const o = ks.slice(0, -1).reduce((x, k) => x[k], root); assert.deepEqual(o[ks.at(-1)], p.old, `old value of ${p.field}`); o[ks.at(-1)] = p.new;
+        }
+        assert.deepStrictEqual(replay, data.input, `${sc.id}: replaying the ledger edits does not give the input that ran`);
+        assert.equal(data.entries.length, SCEN[sc.id].events, `${sc.id} event count`); assert.equal(data.ledger.verify().ok, true);
+        assert.deepEqual(JSON.parse(JSON.stringify(data.output.abstained)), SCEN[sc.id].abstained);
+        if (sc.id === 'seed') assert.equal(data.head, pipelineGolden(s, data.output, AT).head, 'seed head differs from the golden');
+        const expected = expectedKeys(sc.id, data.input);
+        checkTree(buildView(data), data, expected, sc.id);
+        if (sc.id === 'seed') {
+          const mut = (f) => { const o = clone(data.output); f(o); return () => checkTree(buildView({ ...data, output: o }), { ...data, output: o }, expected, sc.id); };
+          assert.throws(mut((o) => { o.results.A.lines[0].amount += 1; }), /keyed check/, 'one cent added must fail');
+          assert.throws(mut((o) => { const l = o.results.A.lines; [l[1].amount, l[2].amount] = [l[2].amount, l[1].amount]; }), /keyed check/, 'swapped lines must fail');
+          assert.throws(mut((o) => { o.results.B.lines.splice(3, 1); }), /completeness/, 'dropped line must fail');
+        }
+      }
+      // RFQ-level flags are shown, never dropped (audit slice-5 N3). No scenario makes one, so add one to a copy.
+      const s0 = runScenario(e, base, SCENARIOS[0], AT); const o = clone(s0.output);
+      o.flags._rfq = ['DATE CHECKS SKIPPED']; o.flagNotes._rfq = { 'DATE CHECKS SKIPPED': 'test note' };
+      const rf = walk(buildView({ ...s0, output: o }));
+      assert.ok(rf.some((n) => n.ctx.quote === '_rfq' && n.text === 'test note'), 'RFQ-level flags are not shown');
+      const err = walk(buildView({ scenario: SCENARIOS[0], at: AT, error: { code: 'TEST_HALT', stage: 'cost' } }));
+      assert.ok(err.some((n) => n.text === 'TEST_HALT') && !err.some((n) => MONEY.has(n.fmt)), 'error panel');
+      const noDigits = (f) => pub(f).replace(/'h[123]'/g, '');
+      for (const f of ['view.mjs', 'dom.mjs']) {
+        assert.ok(!/\d/.test(noDigits(f)), `${f} has a digit (numbers must come from the engine)`);
+        assert.ok(!/Math\.|toFixed|toPrecision|toLocaleString|Intl|parseFloat|parseInt|Number\(|Date|performance|\*|%|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval|Function\(/.test(pub(f).replace(/\/\*[\s\S]*?\*\//g, '')), `${f} uses a forbidden construct`);
+      }
+      assert.equal(pub('app.js').split('new Date(').length, 2, 'app.js must read the clock exactly once');
+      assert.ok(/replaceChildren/.test(pub('dom.mjs')), 'dom.mjs must replace, not append');
+      assert.ok(!/['"`]\s*\+|\+\s*['"`]/.test(pub('dom.mjs')), 'dom.mjs builds a string by concatenation');
+      // Security slice-5 LOW-3: pin the allow-lists, so adding href, src, style or a script tag fails here.
+      assert.match(pub('dom.mjs'), /const TAGS = new Set\(\['div', 'section', 'nav', 'button', 'h2', 'h3', 'p', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'ul', 'ol', 'li', 'strong', 'small', 'code', 'caption', 'details', 'summary'\]\);/, 'dom.mjs tag list changed');
+      assert.match(pub('dom.mjs'), /const ATTRS = new Set\(\['class', 'role', 'scope', 'type', 'aria-label', 'aria-pressed', 'data-quote', 'data-field', 'data-line', 'data-scenario'\]\);/, 'dom.mjs attribute list changed');
+      for (const f of readdirSync(new URL('../public/', import.meta.url), { recursive: true }).filter((f) => /\.(m?js|html|css)$/.test(f) && !f.startsWith('engine'))) {
+        const t = pub(f);
+        assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|javascript:|\son[a-z]+=/.test(t), `${f} uses an unsafe HTML API`);
+        assert.ok(!/https?:\/\/|from\s+['"]\/\//.test(t), `${f} names an external URL`);
+        if (f.endsWith('.css')) assert.ok(!/url\(|@import|@font-face|content:[^;]*\d/.test(t), `${f} loads a resource or prints a number`);
+      } } },
   { id: 'E5.3', set: 'E5', title: 'Export disabled before approval, enabled after', run: todo('UI state check') },
   { id: 'E5.4', set: 'E5', title: 'CSV escapes = + - @ cells', run: todo('approve then exportCsv with a supplier named "=HYPERLINK(...)"') },
   { id: 'E5.5', set: 'E5', title: 'Audit log shows edits with old and new value, and the approval', run: todo('ledger entries check') },

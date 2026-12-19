@@ -17,7 +17,13 @@ Use case evidence, with sources:
 - A public sourcing job posting (stored copy Oct 2026): competitive bidding, supplier scorecards, should-cost models used in negotiation, mechanical / electrical / fabricated components, international supplier and import/compliance experience, ERP is NetSuite.
 - FreightWaves, Dec 2026: $60M Series C (Dec 10) to expand production footprint and capacity; hundreds of robots deployed in the US and Mexico; carriers hold up to 20,000 lb.
 The one insight the artifact demonstrates: the lowest quoted unit price is often not the lowest landed cost once Incoterms, freight, duty, MOQ excess, tooling and payment terms are counted, and the tool says so with every line of the math visible, plus it refuses to rank a quote that is missing an input.
-Design tokens: NOT captured yet. Decided: use Slip's site colors and fonts; tools-researcher captures them before slice 5.
+Design tokens: captured 2026-12-18 (Lakshya "1b": one read-only fetch, no fonts, logo or images copied). Source: the public home page https://sliprobotics.com/ and its two linked stylesheets (e42b62e77c5a51cb.css, 389ed7267aeb1440.css), fetched once at 18:15 local time into the session scratchpad, not into the repo. A value is used only if seen in at least two places in that CSS:
+- background #0a0a0b (--color-background, 13 places); surface #141416 (--color-surface, 4); surface 2 #1c1c1f (--color-surface-elevated, 5)
+- text #fafafa (--color-text-primary, 7); muted text #8a8a8f (--color-text-secondary, 4)
+- accent #4f5ee8 (--color-accent, 13); accent text #6a76f0 (--color-accent-hover, 5); red #ef4444 (color and border-color, 3)
+- radii 0.5rem (2), 0.75rem (5), 1rem (3)
+- Fonts on the site: Switzer (--font-body, --font-display) and JetBrains Mono (--font-mono). Not copied; the page uses system font stacks.
+- Changed for contrast on #0a0a0b: muted text uses #8a8a8f (5.76:1) instead of the site's tertiary #717175 (4.07:1, fails 4.5:1); accent used as text uses #6a76f0 (5.15:1) instead of #4f5ee8 (3.86:1). #4f5ee8 stays as a button fill with #fafafa text (4.91:1).
 
 ## Autonomy table (phase 3, this is the design)
 Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recommends" at most, no track record.
@@ -52,6 +58,9 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Slice 1 reliability blocks resolved (Lakshya, "Take both"): B1 intlFreightInsuranceInPrice and nre are in quote currency, converted once with the goods FX; B3 every line carries an inputs list with per-value provenance. B2 (missing memos for E1.11, E1.14) fixed by the builder: 858.15 and 888.94. E1.14 is FCA, not FOB. Recorded in spec section 11.
 - 2026-12-18: Slice 2 checkpoint answers (Lakshya, "1a 2a 3a 4a 5 yes, ideas 1 2 3"): flags as string lists plus flagNotes, engine never reads the clock (rfq.today), refusal-only approve and export, provenance cleanup with E3.4 tightened, stale evals spec lines fixed, new cases E2.11 to E2.15 and E3.8 (E2 floor 10 to 15, E3 floor 7 to 8). Recorded in spec section 11 and evals/CASES.md.
 - 2026-12-18: Slice 2 reliability blocks (Lakshya, "B1a B2 yes B3 yes"): unknown freight key abstains; strict named Refusal checks in E2.4 and E2.10 (stricter case code); whole-day lead time, real calendar dates, bad decision date gives DATE CHECKS SKIPPED. Recorded in spec section 11.
+- 2026-12-18: Slice 5 security PASS (0 HIGH, 0 MEDIUM). LOW-1 and LOW-3 fixed; LOW-4 (check ids before they go into view paths) and the phone table clipping carried to slice 6 or 7.
+- 2026-12-18: Slice 5 reliability additions approved (Lakshya, "Yes, do both"): leaf-edit rule, page computes no displayed number, review order, committed engine and seed copy with a byte check (replaces the git-ignored copy default). Recorded in spec section 11.
+- 2026-12-18: Slice 5 answers (Lakshya, "1b 2a 3a floor b 4a"): fetch Slip stylesheet once for tokens, read-only page plus 3 fixed what-if scenarios, E5.1 and E5.2 as string and DOM-tree checks gating case by case, page-local formatter. Recorded in spec section 11. Ideas 1 to 3 not chosen.
 - 2026-12-18: Slice 4 closed after activity-auditor re-check PASS (N1 assertions added); E7 floor 8, gating.
 - 2026-12-18: Fingerprint limit for inputs that show different data on each read (security slice-4 LOW-1) added to spec section 11 (Lakshya, "Yes, add it"); goes in LIMITS.md at slice 7 with LOW-6.
 - 2026-12-18: Slice 4 reliability B1 and D1 to D4 approved (Lakshya, "Yes, add them"): halt checks ledger head and inputs hash, codes LEDGER_CHANGED, INPUTS_CHANGED, NOT_A_LEDGER, INPUT_NOT_HASHABLE, NOT_RECORDABLE. Existing defects P1 to P4 (reliability slice-4) logged for later.
@@ -64,30 +73,29 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Resume PDF in the repo root (Lakshya, "Don't add resume"): never committed, .gitignore not changed. Accepted exception to security slice-1 HIGH-1. Commits stage files by name and the staged list is checked for any .pdf before each commit.
 - 2026-12-18: An internal product term from the call and two call quotes reached the first public commit. History rewritten (Lakshya, "Yes, rewrite"): main moved from e1c890b to 9d2c838 the same day. The old commit is unreferenced but stays fetchable by its SHA on GitHub until GitHub purges it; only GitHub Support can force that.
 
-## Current state (2026-12-18, slice 4 done: activity-auditor PASS)
+## Current state (2026-12-18, slice 5 done: activity-auditor PASS after two re-checks)
 | Piece | Built | Green |
 | --- | --- | --- |
 | PROJECT_MEMORY.md | yes | n/a |
 | CLAUDE.md standards | yes | n/a |
-| Spec v1 | draft; slice 0 to 4 rules and the ledger format detail approved and recorded in section 11 | n/a |
+| Spec v1 | draft; slice 0 to 5 rules and the ledger format detail approved and recorded in section 11 | n/a |
 | Feature file | draft | awaiting Lakshya |
 | Agents (6) | yes | all six run at slice 0 (reviews/) |
 | Evals spec + 60 cases | E1.1 to E1.15 hand calcs; E2.11 to E2.15, E3.7, E3.8, E6.1 to E6.10, E7.1 to E7.8 added (evals/CASES.md) | stale lines fixed at slice 2 |
 | Starter scaffold (engine stubs, seed data, CI to Vercel) | yes; seed has MPF FY2027 and intlFreightInsuranceInPrice | n/a |
-| Harness (evals/run.mjs, 68 cases as code) | yes; runs data/generate.mjs --check, prints the decision date, self-checks exact.mjs and the answer key, runs E1 to E4 on both paths (direct and pipeline) and fails on any difference | E1 15/15, E2 15/15, E3 8/8, E4 5/5 on both paths, E6 10/10, E7 8/8 GREEN and gating; E5 0/6 RED until slices 5 and 6 |
-| Research: existing tools, skills and libraries | yes (research/) | n/a; Slip design tokens NOT captured, needed before slice 5 |
+| Harness (evals/run.mjs, 68 cases as code) | yes; runs data/generate.mjs --check, prints the decision date, self-checks exact.mjs and the answer key, runs E1 to E4 on both paths (direct and pipeline) and fails on any difference | E1 15/15, E2 15/15, E3 8/8, E4 5/5 on both paths, E6 10/10, E7 8/8 GREEN and gating; E5 2/6 RED as a set (slice 6), with E5.1 and E5.2 gating case by case (floors.json gatingCases); harness also fails if public/engine/index.js or public/seed.js drifts |
+| Research: existing tools, skills and libraries | yes (research/) | n/a; design tokens captured 2026-12-18 (see Research) |
 | Repo | public, Lakshya2905/slip-rfq-landed-cost, main protected (evals required, admins enforced, no force push) | evals check green on main |
 | Engine + asserted examples | yes; integer-cent math, 10 lines with formula and per-input provenance, full validation with allow-lists and real dates, separate flags step (never changes numbers), no clock reads, branded frozen output, refusal-only approve and export; append-only hash-chained ledger (createLedger, verifyJsonl, pure-JS SHA-256, canonical JSON); evals/exact.mjs and evals/ledger-golden.mjs independent checks; slice 4: compare() is four stages and runPipeline adds ledger checkpoints, a halt switch and change checks | E1 to E4, E6 and E7 green |
-| Page / UI | no | no |
+| Page / UI | yes (slice 5): static page in public/, read-only, runPipeline with a fresh ledger per run, three fixed what-if scenarios recorded as INPUT_EDITED, comparison in landed rank order, flags by cause, needs-input block, per-quote lines with formula and inputs, run record, roadmap panel; textContent only; no approve or export yet | E5.1, E5.2 green; hand-checked in Chromium at 1280 and 390 px (reviews/audit/slice-5-screens/) |
 | Demo-live deploy | no; Vercel not linked, deploy job fails until secrets are set | no |
 | Sent to the sourcing lead | no | no |
 
 ## Open questions (awaiting Lakshya)
 - Vercel: `vercel link` appears done (.vercel exists, 2026-12-18); still add VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID repo secrets (his logins).
-- Design tokens: paste DevTools getComputedStyle output, or allow a read-only curl of the public stylesheet (before slice 5).
 
 ## Next steps
-1. Slice 5 (page): build-interviewer checkpoint first; needs the Slip design tokens. Open ideas for Lakshya: E2.12 USMCA half (checkpoint slice-2); slice 3 ideas 1 to 3; slice 4 ideas 1 to 3; reliability slice-4 8.6 (preflight for 5 free ledger slots). Existing defects P1 to P4 (reliability slice-4 8.5) each need a new E2 case and his OK.
+1. Slice 6 (approval and exits): build-interviewer checkpoint first. Carried from slice 5: CSP before or with any free-text editor (security slice-5, reliability slice-5 item 8); check ids before they go into view paths if ids become editable (security slice-5 LOW-4); a phone card layout for the 6-column table (idea, not built); Safari, Firefox and screen-reader checks not done. Open ideas for Lakshya: E2.12 USMCA half (checkpoint slice-2); slice 3 ideas 1 to 3; slice 4 ideas 1 to 3; reliability slice-4 8.6 (preflight for 5 free ledger slots). Existing defects P1 to P4 (reliability slice-4 8.5) each need a new E2 case and his OK.
 2. Slice 6 needs Lakshya: E2.4 must pass a ledger once approve() records first, and approve() should require a COMPARE_RUN with a matching outputHash (reliability slice-3 W1, slice-4 5.7, security slice-4 LOW-2); refuse invisible characters in reviewer names (security slice-3 LOW-1).
 3. Slice 5 UI must render every engine string with textContent and wrap compare() in try/catch (security slice-1 LOW-1, slice-2 LOW-1, LOW-3). Slice 6: reject sparse acknowledgedFlags, escape CSV cells (slice-2 LOW-2, LOW-3).
 3. Slice 7 LIMITS.md adds the slice 4 limits (stage crashes leave an incomplete run, fingerprint limits LOW-1 and LOW-6). Security headers and CSP (M3) land at slice 7, and before slice 5 ships editable fields.

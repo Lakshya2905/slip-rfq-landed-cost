@@ -4,18 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RFQ Landed Cost Comparator (concept)</title>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <div role="note" id="banner">Concept prototype by Lakshya Jain. Synthetic data. Not built by or for Slip Robotics. Rates illustrative, verify with your customs broker.</div>
   <main>
     <h1>RFQ Landed Cost Comparator</h1>
-    <p>Placeholder. Slice 5 builds the review surface in Slip's look, using design tokens captured by tools-researcher.</p>
+    <p class="muted">One RFQ line, four synthetic supplier quotes, ranked on full landed cost. Every number below is computed by the engine and shows its formula and inputs.</p>
+    <p class="muted">Approve and export come in the next slice. Nothing on this page can approve a quote or send anything.</p>
+    <div id="app"><p>Computing the comparison. If this message stays, the engine did not load.</p></div>
+    <section class="roadmap" aria-label="Roadmap">
+      <h2>Roadmap (not built)</h2>
+      <ul>
+        <li>F2: read a supplier quote email or PDF into the quote table; a person confirms every field.</li>
+        <li>F3: supplier scorecard (on-time, quality, responsiveness) feeding the ranking.</li>
+        <li>F4: multi-line RFQs, a full BOM section.</li>
+        <li>F5: should-cost model next to quotes, for negotiation.</li>
+      </ul>
+    </section>
   </main>
-  <footer id="version">version: loading</footer>
-  <script type="module">
-    fetch('/version.json').then(r => r.ok ? r.json() : null).then(v => {
-      document.getElementById('version').textContent = 'version: ' + (v?.commit ?? 'local');
-    }).catch(() => {});
-  </script>
+  <footer><p>Concept built by Lakshya Jain, not by Slip Robotics. Lakshya designs the logic and uses Claude Code to build it.</p><p><span id="version">version: loading</span></p></footer>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
