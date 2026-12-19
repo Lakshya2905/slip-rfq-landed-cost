@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-19T08:04:15.255Z",
-  "commit": "d2bcc4e",
+  "date": "2026-12-19T08:30:14.522Z",
+  "commit": "4d632a6",
   "strict": false,
   "summary": {
     "E1": {
@@ -32,10 +32,10 @@
       "pipeline": 5
     },
     "E5": {
-      "passed": 8,
+      "passed": 9,
       "total": 9,
       "floor": 6,
-      "direct": 8,
+      "direct": 9,
       "pipeline": null,
       "gatingCases": {
         "E5.1": true,
@@ -511,9 +511,8 @@
       "id": "E5.6",
       "set": "E5",
       "title": "Stranger loop under 2 minutes (manual, timed once by Lakshya)",
-      "pass": false,
-      "why": "ENOENT: no such file or directory, open '/Users/lakshyajain/slip-rfq-landed-cost/reviews/audit/stranger-loop.json'",
-      "directPass": false
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E5.7",
