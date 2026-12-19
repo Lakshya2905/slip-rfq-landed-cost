@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 const ZERO = '0'.repeat(64);
 const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
 // Plain JSON only (the frozen seed and compare() output need no tags). Keys in code-unit order.
-const write = (x) => (x === null || typeof x !== 'object' ? JSON.stringify(x)
+export const write = (x) => (x === null || typeof x !== 'object' ? JSON.stringify(x)
   : Array.isArray(x) ? `[${x.map(write).join(',')}]`
   : `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${write(x[k])}`).join(',')}}`);
 // The validate stage view for the seed, typed by hand: no quote abstains, all four are valid, in input order.

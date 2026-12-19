@@ -5,10 +5,12 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { randomQuotes, rng } from './gen.mjs';
 import { golden as ledgerGolden } from './ledger-golden.mjs';
-import { golden as pipelineGolden } from './pipeline-golden.mjs';
+import { golden as pipelineGolden, write as canonWrite } from './pipeline-golden.mjs';
+import { cells as csvCells, GOLDEN_SEED_CSV, goldenHead, sha as csvSha } from './csv-check.mjs';
 import { exactLanded } from './exact.mjs';
 import { readdirSync } from 'node:fs';
 // Page modules (slice 5). Missing modules make E5.2 fail, never the whole harness.
+const SESSION = await import('../public/session.mjs').catch(() => null);
 const PAGE = await Promise.all(['view', 'scenarios', 'format'].map((n) => import(`../public/${n}.mjs`))).then((ms) => Object.assign({}, ...ms)).catch(() => null);
 
 const todo = (what) => () => { throw new Error(`TODO: ${what}`); };
@@ -62,6 +64,14 @@ const pipe = (e, s, opts = {}, quotes = s.quotes, L = e.createLedger()) => ({ L,
 const counted = (q, field) => { const v = q[field]; const c = { n: 0 }; Object.defineProperty(q, field, { get() { c.n++; return v; }, enumerable: true, configurable: true }); return c; };
 const deepFrozen = (o) => o === null || typeof o !== 'object' || (Object.isFrozen(o) && Object.values(o).every(deepFrozen));
 const DECISION = { reviewer: 'Test Reviewer', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] };
+// Slice 6 helpers (reviews/reliability/slice-6.md section 6). Fixed times, never the clock.
+const AT2 = '2026-12-21T09:05:00Z';
+const inputsOf = (s, quotes = s.quotes) => ({ rfq: s.rfq, quotes, assumptions: s.assumptions });
+const expiredB = (s) => { const q = quote(s, 'B'); q.validUntil = '2026-12-01'; return [q, quote(s, 'C'), quote(s, 'A'), quote(s, 'D')]; };
+const unchanged = (L, fn, code) => { const n = L.entries().length, h = L.head(); refuses(fn, code); assert.equal(L.entries().length, n, `${code}: ledger grew`); assert.equal(L.head(), h); };
+const elems = (node, out = []) => { if (node?.tag) { out.push(node); (node.children ?? []).forEach((c) => elems(c, out)); } return out; };
+const action = (tree, a) => elems(tree).filter((n) => n.attrs?.['data-action'] === a);
+const textOf = (node) => walk(node).map((n) => n.text).join('');
 // E5 page helpers (slice 5; reviews/reliability/slice-5.md items 2, 3 and 5).
 const BANNER = 'Concept prototype by Lakshya Jain. Synthetic data. Not built by or for Slip Robotics. Rates illustrative, verify with your customs broker.';
 const pub = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
@@ -218,7 +228,12 @@ export const cases = [
       const decision = { reviewer: 'Test', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] };
       refuses(() => e.approve(r, decision), 'UNACKNOWLEDGED_FLAG');
       // Differential (slice 2, Lakshya B2): acknowledging EXPIRED removes the refusal, so the flag is the only reason.
-      try { e.approve(r, { ...decision, acknowledgedFlags: ['EXPIRED'] }); } catch (err) { assert.notEqual(err.name, 'Refusal', `refused for ${err.code}`); } } },
+      // Slice 6 (Lakshya "1a"): approval needs the recorded run, so the acknowledged case runs the pipeline and must succeed and export.
+      const qs = [q, quote(s, 'C')], L = e.createLedger();
+      const p = e.runPipeline(s.rfq, qs, s.assumptions, { ledger: L, at: AT });
+      const ok = e.approve(p.output, { ...decision, acknowledgedFlags: ['EXPIRED'] }, { ledger: L, at: AT2, inputs: inputsOf(s, qs) });
+      assert.deepEqual(types(L).slice(-2), ['FLAG_ACKNOWLEDGED', 'APPROVAL']); assert.deepEqual(ok.acknowledgedFlags, ['EXPIRED']);
+      assert.match(e.exportCsv(ok, { ledger: L, at: AT2, format: 'csv' }).text, /"EXPIRED"/); } },
   { id: 'E2.5', set: 'E2', title: 'Lead plus transit past need-by: LATE RISK', run: (e, s) => {
       const q = quote(s, 'A'); q.leadTimeDays = 90;
       const r = e.compare(s.rfq, [q], s.assumptions); assert.ok(flagsOf(r, 'A').includes('LATE RISK')); } },
@@ -267,6 +282,53 @@ export const cases = [
       const un = quote(s, 'C'); un.usmcaQualifies = false;
       assert.ok(e.compare(s.rfq, [un], s.assumptions).abstained.some((a) => a.id === 'C' && a.needs.includes('dutyRate'))); } },
 
+  // E2.16 to E2.18 added at slice 6 (Lakshya "5a"). Designs: reviews/reliability/slice-6.md section 6.
+  { id: 'E2.16', set: 'E2', title: 'Approval decision checks: acknowledged list shape, name rule, override reason, skipped date checks', run: (e, s) => {
+      const qs = expiredB(s), L = e.createLedger(); const p = e.runPipeline(s.rfq, qs, s.assumptions, { ledger: L, at: AT });
+      const go = (list) => () => e.approve(p.output, { ...DECISION, acknowledgedFlags: list }, { ledger: L, at: AT2, inputs: inputsOf(s, qs) });
+      let reads = 0; const getter = []; Object.defineProperty(getter, 0, { get() { reads++; return 'EXPIRED'; }, enumerable: true, configurable: true });
+      for (const list of [['EXPIRED', , ], new Array(1), ['EXPIRED', 'EXPIRED'], ['NOPE'], ['EXPIRED', 'LATE RISK'], Object.assign(['EXPIRED'], { x: 1 }), getter, new Proxy(['EXPIRED'], {})]) unchanged(L, go(list), 'BAD_DECISION');
+      assert.equal(reads, 0, 'a getter in the acknowledged list ran');
+      // Name rule, override reason and skipped date checks, all refused before any append.
+      const opts = { ledger: L, at: AT2, inputs: inputsOf(s, qs) };
+      for (const r of ['Test\u200BReviewer', ' Test', 'Test ', '\u0301Test', 'Test\u00A0Reviewer', 'Test\u{E0041}', 'Test\u{13430}', '\u0600Test', 'Test\uFDD0', 'Test\u{1FFFE}', 'R'.repeat(81)]) unchanged(L, () => e.approve(p.output, { ...DECISION, reviewer: r, acknowledgedFlags: ['EXPIRED'] }, opts), 'BAD_REVIEWER');
+      unchanged(L, () => e.approve(p.output, { ...DECISION, awardQuoteId: 'C' }, opts), 'OVERRIDE_REASON');
+      const nd = clone(s); nd.rfq.today = null; const pd = pipe(e, nd);
+      unchanged(pd.L, () => e.approve(pd.r.output, DECISION, { ledger: pd.L, at: AT2, inputs: inputsOf(nd) }), 'DATE_CHECKS_SKIPPED');
+      go(['EXPIRED'])(); assert.deepEqual(types(L).slice(-2), ['FLAG_ACKNOWLEDGED', 'APPROVAL']);
+      unchanged(L, go(['EXPIRED']), 'ALREADY_APPROVED'); } }, // Lakshya "Yes, refuse it", 2026-12-19
+  { id: 'E2.17', set: 'E2', title: 'Approval needs the latest recorded run of these exact inputs', run: (e, s) => {
+      const cmp = e.compare(s.rfq, s.quotes, s.assumptions);
+      unchanged(e.createLedger(), () => e.approve(cmp, DECISION, { ledger: e.createLedger(), at: AT2, inputs: inputsOf(s) }), 'NOT_RECORDED');
+      const { L, r } = pipe(e, s); const L2 = e.createLedger();
+      unchanged(L2, () => e.approve(r.output, DECISION, { ledger: L2, at: AT2, inputs: inputsOf(s) }), 'NOT_RECORDED');
+      // A newer run on the same ledger makes the older output stale.
+      const s2 = clone(s); s2.assumptions.fx.CNY = 7.3;
+      { const { L: L3, r: r3 } = pipe(e, s); L3.append('INPUT_EDITED', { scope: 'assumption', target: null, field: 'fx.CNY', old: 7.1, new: 7.3 }, AT);
+        e.runPipeline(s2.rfq, s2.quotes, s2.assumptions, { ledger: L3, at: AT });
+        unchanged(L3, () => e.approve(r3.output, DECISION, { ledger: L3, at: AT2, inputs: inputsOf(s) }), 'STALE_COMPARISON'); }
+      { const { L: L4, r: r4 } = pipe(e, s); L4.append('INPUT_EDITED', { scope: 'assumption', target: null, field: 'fx.CNY', old: 7.1, new: 7.3 }, AT);
+        unchanged(L4, () => e.approve(r4.output, DECISION, { ledger: L4, at: AT2, inputs: inputsOf(s) }), 'STALE_COMPARISON'); }
+      { const inp = clone(inputsOf(s)); const { L: L5, r: r5 } = pipe(e, inp, {}, inp.quotes); inp.quotes[1].moq += 1;
+        unchanged(L5, () => e.approve(r5.output, DECISION, { ledger: L5, at: AT2, inputs: inp }), 'INPUTS_CHANGED'); }
+      unchanged(L, () => e.approve(r.output, DECISION, { ledger: { entries: () => [], head: () => '0'.repeat(64), append() {} }, at: AT2, inputs: inputsOf(s) }), 'NOT_A_LEDGER');
+      // Positive controls: a structurally equal copy of the inputs is the same data; a tie at rank 1 awarded to either quote is no override.
+      e.approve(r.output, DECISION, { ledger: L, at: AT2, inputs: clone(inputsOf(s)) }); assert.deepEqual(types(L).slice(-1), ['APPROVAL']);
+      const b2 = { ...quote(s, 'B'), id: 'B2' }; const tie = pipe(e, s, {}, [quote(s, 'B'), b2]);
+      e.approve(tie.r.output, { ...DECISION, awardQuoteId: 'B2' }, { ledger: tie.L, at: AT2, inputs: inputsOf(s, [quote(s, 'B'), b2]) }).override === false || assert.fail('a tie at rank 1 is not an override');
+      assert.ok(!types(tie.L).includes('OVERRIDE')); } },
+  { id: 'E2.18', set: 'E2', title: 'A refused append writes nothing and returns nothing', run: (e, s) => {
+      const { L, r } = pipe(e, s);
+      unchanged(L, () => e.approve(r.output, DECISION, { ledger: L, at: '2026-12-21T08:59:59Z', inputs: inputsOf(s) }), 'BAD_TIME');
+      const ap = e.approve(r.output, DECISION, { ledger: L, at: AT2, inputs: inputsOf(s) });
+      unchanged(L, () => e.exportCsv(ap, { ledger: L, at: '2026-12-21T09:04:59Z', format: 'csv' }), 'BAD_TIME');
+      // 9,994 edits plus a 5-event run leave one free slot of 10,000.
+      const late = '2026-12-21T12:00:00Z', later = '2026-12-21T12:05:00Z';
+      const qs = expiredB(s); const F1 = fill(e.createLedger(), 9994); const p1 = e.runPipeline(s.rfq, qs, s.assumptions, { ledger: F1, at: late });
+      unchanged(F1, () => e.approve(p1.output, { ...DECISION, acknowledgedFlags: ['EXPIRED'] }, { ledger: F1, at: later, inputs: inputsOf(s, qs) }), 'LEDGER_FULL');
+      const F2 = fill(e.createLedger(), 9994); const p2 = e.runPipeline(s.rfq, s.quotes, s.assumptions, { ledger: F2, at: late });
+      const ap2 = e.approve(p2.output, DECISION, { ledger: F2, at: later, inputs: inputsOf(s) }); assert.equal(F2.entries().length, 10000);
+      unchanged(F2, () => e.exportCsv(ap2, { ledger: F2, at: later, format: 'csv' }), 'LEDGER_FULL'); } },
   // E3 Properties over 500 generated quotes.
   ...[
     ['E3.1', 'Landed unit cost never below USD unit price', (e, s, r, q) => assert.ok(r.unitLanded + 1e-9 >= r.unitSticker, q.id)],
@@ -424,18 +486,137 @@ export const cases = [
       assert.ok(/replaceChildren/.test(pub('dom.mjs')), 'dom.mjs must replace, not append');
       assert.ok(!/['"`]\s*\+|\+\s*['"`]/.test(pub('dom.mjs')), 'dom.mjs builds a string by concatenation');
       // Security slice-5 LOW-3: pin the allow-lists, so adding href, src, style or a script tag fails here.
-      assert.match(pub('dom.mjs'), /const TAGS = new Set\(\['div', 'section', 'nav', 'button', 'h2', 'h3', 'p', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'ul', 'ol', 'li', 'strong', 'small', 'code', 'caption', 'details', 'summary'\]\);/, 'dom.mjs tag list changed');
-      assert.match(pub('dom.mjs'), /const ATTRS = new Set\(\['class', 'role', 'scope', 'type', 'aria-label', 'aria-pressed', 'data-quote', 'data-field', 'data-line', 'data-scenario'\]\);/, 'dom.mjs attribute list changed');
+      assert.match(pub('dom.mjs'), /const TAGS = new Set\(\['div', 'section', 'nav', 'button', 'h2', 'h3', 'p', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'ul', 'ol', 'li', 'strong', 'small', 'code', 'caption', 'details', 'summary', 'input', 'label', 'select', 'option', 'textarea', 'pre', 'fieldset', 'legend'\]\);/, 'dom.mjs tag list changed');
+      assert.match(pub('dom.mjs'), /const ATTRS = new Set\(\['class', 'role', 'scope', 'type', 'aria-label', 'aria-pressed', 'data-quote', 'data-field', 'data-line', 'data-scenario', 'disabled', 'id', 'for', 'name', 'value', 'readonly', 'autocomplete', 'spellcheck', 'data-action', 'aria-live', 'aria-describedby'\]\);/, 'dom.mjs attribute list changed (Lakshya L1a, slice 6)');
       for (const f of readdirSync(new URL('../public/', import.meta.url), { recursive: true }).filter((f) => /\.(m?js|html|css)$/.test(f) && !f.startsWith('engine'))) {
         const t = pub(f);
         assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|javascript:|\son[a-z]+=/.test(t), `${f} uses an unsafe HTML API`);
         assert.ok(!/https?:\/\/|from\s+['"]\/\//.test(t), `${f} names an external URL`);
         if (f.endsWith('.css')) assert.ok(!/url\(|@import|@font-face|content:[^;]*\d/.test(t), `${f} loads a resource or prints a number`);
       } } },
-  { id: 'E5.3', set: 'E5', title: 'Export disabled before approval, enabled after', run: todo('UI state check') },
-  { id: 'E5.4', set: 'E5', title: 'CSV escapes = + - @ cells', run: todo('approve then exportCsv with a supplier named "=HYPERLINK(...)"') },
-  { id: 'E5.5', set: 'E5', title: 'Audit log shows edits with old and new value, and the approval', run: todo('ledger entries check') },
-  { id: 'E5.6', set: 'E5', title: 'Stranger loop under 2 minutes (manual, timed once by Lakshya)', run: todo('record the timed result in reviews/audit') },
+  // E5.3 to E5.9 (slice 6, Lakshya "1a 2a 3a 4a 5a" and ideas one to three). Designs: reviews/reliability/slice-6.md section 6.
+  { id: 'E5.3', set: 'E5', title: 'Export disabled before approval, enabled after', run: (e, s) => {
+      assert.ok(SESSION && PAGE, 'public/session.mjs or the page modules are missing');
+      const base = inputsOf(s); const S = SESSION.createSession(e, base); S.select('seed', AT);
+      const exits = ['csv', 'dry-run', 'summary'];
+      const disabled = () => { const tree = PAGE.buildView(S.state()); return exits.map((a) => { const b = action(tree, a); assert.equal(b.length, 1, `${a} button count`); return 'disabled' in (b[0].attrs ?? {}); }); };
+      assert.deepEqual(disabled(), [true, true, true], 'exits must start disabled');
+      const L = S.state().ledger; unchanged(L, () => S.exportCsv(AT, 'csv'), 'NOT_APPROVED');
+      for (const [d, code] of [[{ ...DECISION, reviewer: '' }, 'MISSING_REVIEWER'], [{ ...DECISION, reasonCode: '' }, 'BAD_REASON_CODE'], [{ ...DECISION, awardQuoteId: undefined }, 'AWARD_NOT_RANKED']]) {
+        unchanged(L, () => S.approve(d, AT2), code); assert.deepEqual(disabled(), [true, true, true], `${code}: exits must stay disabled`); }
+      S.approve(DECISION, AT2); assert.deepEqual(disabled(), [false, false, false], 'exits must be enabled after approval');
+      assert.equal(L.entries().at(-1).type, 'APPROVAL');
+      checkTree(PAGE.buildView(S.state()), S.state(), expectedKeys('seed', S.state().input), 'seed');
+      const old = S.state().approved; S.select('S2', AT2);
+      assert.deepEqual(disabled(), [true, true, true], 'a scenario switch must clear the approval');
+      refuses(() => S.exportCsv(AT2, 'csv')); refuses(() => e.exportCsv(old, { ledger: S.state().ledger, at: AT2, format: 'csv' }), 'STALE_APPROVAL'); } },
+  { id: 'E5.4', set: 'E5', title: 'CSV escapes = + - @ cells', run: (e, s) => {
+      // Golden: the seed export equals the hand-typed file; its HEAD cell is computed with node:crypto only.
+      const { L, r } = pipe(e, s); const ap = e.approve(r.output, DECISION, { ledger: L, at: AT2, inputs: inputsOf(s) });
+      const x = e.exportCsv(ap, { ledger: L, at: AT2, format: 'csv' }); const g = pipelineGolden(s, r.output, AT);
+      const golden = GOLDEN_SEED_CSV.replaceAll('<HEAD>', goldenHead(g.outputHash, g.head)); assert.equal(x.text, golden, 'seed export differs from the golden CSV');
+      assert.equal(L.entries().at(-1).payload.fileHash, csvSha(x.text)); assert.equal(x.fileHash, csvSha(x.text));
+      csvCells(x.text);
+      assert.throws(() => assert.equal(x.text.replace('85600.00,500.00', '500.00,85600.00'), golden), 'a money swap must fail the golden');
+      // Formula characters in supplier names and the reviewer name.
+      const names = { B: '=HYPERLINK("http://x","y")', C: '+1', A: '-2', D: '@x' };
+      const qs = s.quotes.map((q) => ({ ...clone(q), supplier: names[q.id] }));
+      const p = pipe(e, s, {}, qs); const ap2 = e.approve(p.r.output, { ...DECISION, reviewer: '=SUM(A1)' }, { ledger: p.L, at: AT2, inputs: inputsOf(s, qs) });
+      const t2 = e.exportCsv(ap2, { ledger: p.L, at: AT2, format: 'csv' }).text;
+      const rows = csvCells(t2, { supplier_name: names, approved_by: { A: '=SUM(A1)', B: '=SUM(A1)', C: '=SUM(A1)', D: '=SUM(A1)' } });
+      for (const row of rows) { assert.equal(row.supplier_name, "'" + names[row.quote_id]); assert.equal(row.approved_by, "'=SUM(A1)"); }
+      assert.throws(() => csvCells(t2.replaceAll(`"'`, '"')), /formula character/, 'removing the apostrophes must fail the reader');
+      // Quotes and commas round-trip; tab, CR or LF in a supplier name are refused at approval.
+      const quoted = s.quotes.map((q) => ({ ...clone(q), supplier: q.id === 'B' ? 'He said "hi", ok' : q.supplier }));
+      const p3 = pipe(e, s, {}, quoted); const ap3 = e.approve(p3.r.output, DECISION, { ledger: p3.L, at: AT2, inputs: inputsOf(s, quoted) });
+      assert.equal(csvCells(e.exportCsv(ap3, { ledger: p3.L, at: AT2, format: 'csv' }).text).find((row) => row.quote_id === 'B').supplier_name, 'He said "hi", ok');
+      for (const bad of ['\tTab Co', '\rCR Co', 'Line\nBreak Co']) {
+        const qb = s.quotes.map((q) => ({ ...clone(q), supplier: q.id === 'C' ? bad : q.supplier })); const pb = pipe(e, s, {}, qb);
+        unchanged(pb.L, () => e.approve(pb.r.output, DECISION, { ledger: pb.L, at: AT2, inputs: inputsOf(s, qb) }), 'BAD_INPUTS'); }
+      // A memo that cannot be computed is the text NEEDS INPUT, never 0.00.
+      const sn = clone(s); sn.rfq.annualQty = null; const pn = pipe(e, sn);
+      const apn = e.approve(pn.r.output, DECISION, { ledger: pn.L, at: AT2, inputs: inputsOf(sn) });
+      const tn = e.exportCsv(apn, { ledger: pn.L, at: AT2, format: 'csv' }).text;
+      assert.equal(csvCells(tn).find((row) => row.quote_id === 'A').excess_moq_memo_usd, 'NEEDS INPUT'); assert.match(tn, /,"NEEDS INPUT",/); } },
+  { id: 'E5.5', set: 'E5', title: 'Audit log shows edits with old and new value, and the approval', run: (e, s) => {
+      assert.ok(SESSION && PAGE, 'public/session.mjs or the page modules are missing');
+      const base = inputsOf(s); const S = SESSION.createSession(e, base);
+      S.select('S1', AT); S.select('S2', AT);
+      S.approve({ ...DECISION, awardQuoteId: 'C', reasonCode: 'LEAD_TIME' }, AT2);
+      const dry = S.exportCsv(AT2, 'dry-run'), csv = S.exportCsv(AT2, 'csv'); const dl = S.downloadLedger();
+      const st = S.state(); const ents = st.ledger.entries(); const tree = PAGE.buildView(st);
+      const rows = elems(tree).filter((n) => n.attrs?.['data-field'] === 'audit');
+      assert.equal(rows.length, ents.length, 'one audit row per ledger entry');
+      rows.forEach((row, i) => { const ns = walk(row); assert.ok(ns.some((n) => n.from === `entries.${i}.seq` && n.text === String(i)), `audit row ${i} is out of seq order`);
+        const ent = ents[i];
+        if (ent.type === 'INPUT_EDITED') for (const k of ['old', 'new']) {
+          const val = ent.payload[k];
+          assert.ok(val == null ? ns.some((n) => n.from == null && n.text === 'blank') : ns.some((n) => n.from === `entries.${i}.payload.${k}` && n.text === String(val)), `audit row ${i} ${k} is not the entry's value`); }
+        if (ent.type === 'OVERRIDE') assert.deepEqual(['old', 'new'].map((k) => ns.find((n) => n.from === `entries.${i}.payload.${k}`)?.text), ['B', 'C'], 'override row must show B then C'); });
+      const tps = ents.map((x) => x.type);
+      assert.ok(tps.includes('OVERRIDE') && tps.includes('APPROVAL') && tps.filter((t) => t === 'EXPORT').length === 2, 'override, approval and both exports must be logged');
+      const ex = ents.filter((x) => x.type === 'EXPORT');
+      assert.deepEqual(ex.map((x) => x.payload.format), ['dry-run', 'csv']); assert.equal(ex[0].payload.fileHash, ex[1].payload.fileHash); assert.equal(dry.text, csv.text);
+      assert.equal(dl.text, st.ledger.toJsonl()); assert.equal(e.verifyJsonl(dl.text, st.ledger.head()).ok, true);
+      // Whole-log replay from the seed, with each run's input fingerprint rebuilt by node:crypto (no engine).
+      const replay = clone(base);
+      for (const ent of ents) {
+        if (ent.type === 'INPUT_EDITED') { const pl = ent.payload; const root = pl.scope === 'quote' ? replay.quotes.find((q) => q.id === pl.target) : pl.scope === 'rfq' ? replay.rfq : replay.assumptions;
+          const ks = pl.field.split('.'); const o = ks.slice(0, -1).reduce((x, k) => x[k], root); assert.deepEqual(o[ks.at(-1)], pl.old, `replay: old value of ${pl.field} at seq ${ent.seq}`); o[ks.at(-1)] = pl.new; }
+        if (ent.type === 'COMPARE_RUN') assert.equal(ent.payload.inputsHash, nodeSha(canonWrite({ assumptions: replay.assumptions, quotes: replay.quotes, rfq: replay.rfq })), `replay: inputs of the run at seq ${ent.seq}`);
+      }
+      assert.deepStrictEqual(replay, st.input, 'replaying the whole log does not give the session input');
+      checkTree(tree, st, expectedKeys('S2', st.input), 'S2'); } },
+  { id: 'E5.6', set: 'E5', title: 'Stranger loop under 2 minutes (manual, timed once by Lakshya)', run: () => {
+      const r = JSON.parse(readFileSync(new URL('../reviews/audit/stranger-loop.json', import.meta.url), 'utf8'));
+      assert.deepEqual(Object.keys(r).sort(), ['browser', 'by', 'date', 'seconds', 'url']);
+      assert.ok(Number.isInteger(r.seconds) && r.seconds >= 1 && r.seconds <= 120, 'seconds must be a whole number from 1 to 120');
+      assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(r.date) && !Number.isNaN(Date.parse(r.date + 'T00:00:00Z')), 'date must be a real YYYY-MM-DD');
+      assert.ok(typeof r.browser === 'string' && r.browser && typeof r.url === 'string' && r.url, 'browser and url are required');
+      assert.equal(r.by, 'Lakshya', 'the timed run is self-reported by Lakshya'); } },
+  { id: 'E5.7', set: 'E5', title: 'Ledger download and check panel', run: (e, s) => {
+      assert.ok(SESSION && PAGE, 'public/session.mjs or the page modules are missing');
+      const S = SESSION.createSession(e, inputsOf(s)); S.select('S2', AT); const L = S.state().ledger;
+      const d = S.downloadLedger(); assert.equal(d.text, L.toJsonl()); assert.match(d.fileName, /^synthetic-ledger-[0-9a-f]{8}\.jsonl$/); assert.equal(d.fileName.slice(17, 25), L.head().slice(0, 8));
+      const shown = () => walk(PAGE.buildView(S.state()));
+      S.checkLedger(d.text, L.head()); let ns = shown();
+      assert.ok(ns.some((n) => n.from === 'check.ok' && n.text === 'true') && ns.some((n) => n.from === 'check.head' && n.text === L.head().slice(0, 8)), 'intact file');
+      assert.ok(ns.some((n) => n.from === 'check.eventCount' && n.text === String(L.entries().length)), 'event count from the engine result');
+      const lines = d.text.split('\n'); lines[3] = lines[3].replace(/"inHash":"(.)/, (m, c) => `"inHash":"${c === 'a' ? 'b' : 'a'}`);
+      S.checkLedger(lines.join('\n')); ns = shown();
+      assert.ok(ns.some((n) => n.from === 'check.badSeq' && n.text === '3') && ns.some((n) => n.from === 'check.reason' && n.text === 'BAD_HASH'), 'tampered entry three must be named by the engine result');
+      const cut = d.text.split('\n').slice(0, -2).join('\n') + '\n';
+      S.checkLedger(cut); ns = shown();
+      assert.ok(ns.some((n) => n.from === 'check.ok' && n.text === 'true') && ns.some((n) => n.text === 'Head not checked; paste the head shown at download to catch cut-off entries.'), 'truncated file without a head');
+      S.checkLedger(cut, L.head()); assert.ok(shown().some((n) => n.from === 'check.reason' && n.text === 'HEAD_MISMATCH'), 'truncated file with the head');
+      S.checkLedger(d.text.replace('"fx.CNY"', '"MARKERZZ"')); assert.ok(!shown().some((n) => n.text.includes('MARKERZZ')), 'the panel must never echo the pasted text');
+      assert.match(pub('app.js'), /\.size\s*>/, 'app.js must cap the file size before reading'); } },
+  { id: 'E5.8', set: 'E5', title: 'Phone card layout reuses the comparison cells', run: (e, s) => {
+      assert.ok(PAGE, 'page modules are missing');
+      const data = PAGE.runScenario(e, inputsOf(s), PAGE.SCENARIOS[0], AT); const tree = PAGE.buildView(data);
+      const table = elems(tree).find((n) => n.tag === 'table' && n.attrs?.class === 'cards'); assert.ok(table, 'the comparison table has class cards');
+      const heads = elems(table).filter((n) => n.tag === 'th').map((h) => textOf(h));
+      const body = elems(table).filter((n) => n.tag === 'tr' && n.attrs?.['data-quote']);
+      assert.equal(body.length, SCEN.seed.ranked.length);
+      for (const tr of body) tr.children.forEach((td, i) => {
+        const labels = elems(td).filter((n) => n.attrs?.class === 'cell-label');
+        assert.equal(labels.length, 1, `cell ${i} needs exactly one label`); assert.equal(textOf(labels[0]), heads[i], `cell ${i} label differs from its header`);
+        assert.ok(walk(labels[0]).every((n) => n.from == null), 'labels are static text'); });
+      const css = pub('style.css'); const m = /@media \(max-width: 600px\) \{([\s\S]*?)\n\}/.exec(css); assert.ok(m, 'style.css needs the phone media block');
+      assert.match(m[1], /table\.cards[^{]*\{[^}]*display: block/); assert.match(m[1], /\.cell-label \{[^}]*display: block/); assert.match(css, /\.cell-label \{ display: none; \}/);
+      checkTree(tree, data, expectedKeys('seed', data.input), 'seed'); } },
+  { id: 'E5.9', set: 'E5', title: 'One plain summary sentence per run, from the engine', run: (e, s) => {
+      assert.ok(PAGE, 'page modules are missing');
+      const LIT = { seed: '4 quotes in: 4 ranked, 0 need input. 3 flags.', S1: '4 quotes in: 3 ranked, 1 needs input. 3 flags, counting NEEDS INPUT.',
+        S2: '4 quotes in: 4 ranked, 0 need input. 3 flags.', S3: '4 quotes in: 4 ranked, 0 need input. 6 flags.' };
+      for (const sc of PAGE.SCENARIOS) {
+        const data = PAGE.runScenario(e, inputsOf(s), sc, AT); const sm = e.summarizeRun(data.output);
+        assert.equal(sm.sentence, LIT[sc.id], `${sc.id} sentence`);
+        assert.equal(sm.quotesIn, SCEN[sc.id].ranked.length + SCEN[sc.id].abstained.length); assert.equal(sm.ranked, SCEN[sc.id].ranked.length); assert.equal(sm.needsInput, SCEN[sc.id].abstained.length);
+        assert.equal(sm.flagCount, data.entries.findLast((x) => x.type === 'COMPARE_RUN').payload.flagCount, `${sc.id} flag count`);
+        const ns = walk(PAGE.buildView(data)).filter((n) => n.ctx.field === 'runSummary');
+        assert.equal(ns.length, 1); assert.equal(ns[0].from, 'summary.sentence'); assert.equal(ns[0].text, LIT[sc.id]); }
+      refuses(() => e.summarizeRun({ ...e.compare(s.rfq, s.quotes, s.assumptions) }), 'NOT_A_COMPARISON'); } },
   // E6 Ledger (slice 3, Lakshya "5a"). Designs: reviews/reliability/slice-3.md section 7.
   { id: 'E6.1', set: 'E6', title: 'SHA-256 matches standard test values and node:crypto', run: (e) => {
       const V = [['', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'], ['abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
