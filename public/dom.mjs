@@ -1,6 +1,6 @@
 // Renders a view tree with text nodes only. Tag and attribute names come from these fixed lists, never from data.
-const TAGS = new Set(['div', 'section', 'nav', 'button', 'h2', 'h3', 'p', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'ul', 'ol', 'li', 'strong', 'small', 'code', 'caption', 'details', 'summary']);
-const ATTRS = new Set(['class', 'role', 'scope', 'type', 'aria-label', 'aria-pressed', 'data-quote', 'data-field', 'data-line', 'data-scenario']);
+const TAGS = new Set(['div', 'section', 'nav', 'button', 'h2', 'h3', 'p', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'ul', 'ol', 'li', 'strong', 'small', 'code', 'caption', 'details', 'summary', 'input', 'label', 'select', 'option', 'textarea', 'pre', 'fieldset', 'legend']);
+const ATTRS = new Set(['class', 'role', 'scope', 'type', 'aria-label', 'aria-pressed', 'data-quote', 'data-field', 'data-line', 'data-scenario', 'disabled', 'id', 'for', 'name', 'value', 'readonly', 'autocomplete', 'spellcheck', 'data-action', 'aria-live', 'aria-describedby']);
 function build(node) {
   if (node.text !== undefined) return document.createTextNode(node.text);
   if (!TAGS.has(node.tag)) throw new TypeError('tag not allowed');

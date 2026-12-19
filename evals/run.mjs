@@ -25,6 +25,19 @@ check('gatingCases name real cases of their set, only on a set with gating false
     if (!cases.some((c) => c.id === id && c.set === set)) throw new Error(`${id} is not a case of ${set}`);
   }
 });
+// Security headers (spec section 11, slice 6; reliability slice-6 item 5.3). The values are typed here, not read from the code under test.
+check('vercel.json sets the slice 6 security headers, serve.mjs uses them, index.html has no inline script or style', () => {
+  const want = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' };
+  const v = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8'));
+  if (v.headers?.length !== 1 || v.headers[0].source !== '/(.*)') throw new Error('vercel.json needs one header block for /(.*)');
+  const got = Object.fromEntries(v.headers[0].headers.map((h) => [h.key, h.value]));
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error('vercel.json header values differ from the approved ones');
+  if (/unsafe-inline|unsafe-eval|\*|data:|blob:/.test(want['Content-Security-Policy'] + got['Content-Security-Policy'])) throw new Error('CSP allows inline, eval, a wildcard, data: or blob:');
+  if (!readFileSync(new URL('scripts/serve.mjs', root), 'utf8').includes('vercel.json')) throw new Error('scripts/serve.mjs does not read vercel.json');
+  const html = readFileSync(new URL('public/index.html', root), 'utf8');
+  if (/<script(?![^>]*\ssrc=)[^>]*>|<style|\sstyle=/.test(html)) throw new Error('index.html has an inline script or style');
+});
 check('evals/exact.mjs selfTest against the E1 hand calcs', () => selfTest(structuredClone(seed)));
 check('data/answer-key.json matches the E1 literals in evals/cases.mjs', () => {
   const key = JSON.parse(readFileSync(new URL('data/answer-key.json', root))).seeded;

@@ -1,15 +1,22 @@
-/* Design tokens read once from the public stylesheet of the site named in the banner (spec section 11, slice 5).
-   Only values seen in at least two places. No fonts, logo or images copied; system fonts stand in.
-   Muted text and accent text use the nearest shades that pass 4.5:1 contrast on the background. */
+/* Light theme (Lakshya, 2026-12-18: the dark site palette did not look right). The accent indigo #4f5ee8 and the
+   radii come from the public stylesheet of the site named in the banner (spec section 11, slice 5); the light
+   neutrals are chosen here. Every text pair passes 4.5:1 contrast. No fonts, logo or images copied. */
 :root {
-  --bg: #0a0a0b;
-  --surface: #141416;
-  --surface-2: #1c1c1f;
-  --text: #fafafa;
-  --muted: #8a8a8f;
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #ebebef;
+  --text: #16161a;
+  --muted: #5b5b63;
   --accent: #4f5ee8;
-  --accent-text: #6a76f0;
-  --danger: #ef4444;
+  --accent-text: #3d4ad6;
+  --danger: #c4261d;
+  --danger-soft: #fdeaea;
+  --line: #e4e4e9;
+  --accent-soft: #eef0fd;
+  --good: #13734a;
+  --good-soft: #e6f4ec;
+  --warn: #8a5200;
+  --warn-soft: #fdf1dc;
   --radius-s: 0.5rem;
   --radius-m: 0.75rem;
   --radius-l: 1rem;

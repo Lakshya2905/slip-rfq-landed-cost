@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-19T01:57:29.921Z",
-  "commit": "9099fd8",
+  "date": "2026-12-19T06:50:21.084Z",
+  "commit": "847c1c1",
   "strict": false,
   "summary": {
     "E1": {
@@ -11,11 +11,11 @@
       "pipeline": 15
     },
     "E2": {
-      "passed": 15,
-      "total": 15,
+      "passed": 18,
+      "total": 18,
       "floor": 15,
-      "direct": 15,
-      "pipeline": 15
+      "direct": 18,
+      "pipeline": 18
     },
     "E3": {
       "passed": 8,
@@ -32,10 +32,10 @@
       "pipeline": 5
     },
     "E5": {
-      "passed": 2,
-      "total": 6,
+      "passed": 8,
+      "total": 9,
       "floor": 6,
-      "direct": 2,
+      "direct": 8,
       "pipeline": null,
       "gatingCases": {
         "E5.1": true,
@@ -329,6 +329,33 @@
       "reachedPipeline": true
     },
     {
+      "id": "E2.16",
+      "set": "E2",
+      "title": "Approval decision checks: acknowledged list shape, name rule, override reason, skipped date checks",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": false
+    },
+    {
+      "id": "E2.17",
+      "set": "E2",
+      "title": "Approval needs the latest recorded run of these exact inputs",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
+    },
+    {
+      "id": "E2.18",
+      "set": "E2",
+      "title": "A refused append writes nothing and returns nothing",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": false
+    },
+    {
       "id": "E3.1",
       "set": "E3",
       "title": "Landed unit cost never below USD unit price",
@@ -463,33 +490,51 @@
       "id": "E5.3",
       "set": "E5",
       "title": "Export disabled before approval, enabled after",
-      "pass": false,
-      "why": "TODO: UI state check",
-      "directPass": false
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E5.4",
       "set": "E5",
       "title": "CSV escapes = + - @ cells",
-      "pass": false,
-      "why": "TODO: approve then exportCsv with a supplier named \"=HYPERLINK(...)\"",
-      "directPass": false
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E5.5",
       "set": "E5",
       "title": "Audit log shows edits with old and new value, and the approval",
-      "pass": false,
-      "why": "TODO: ledger entries check",
-      "directPass": false
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E5.6",
       "set": "E5",
       "title": "Stranger loop under 2 minutes (manual, timed once by Lakshya)",
       "pass": false,
-      "why": "TODO: record the timed result in reviews/audit",
+      "why": "ENOENT: no such file or directory, open '/Users/lakshyajain/slip-rfq-landed-cost/reviews/audit/stranger-loop.json'",
       "directPass": false
+    },
+    {
+      "id": "E5.7",
+      "set": "E5",
+      "title": "Ledger download and check panel",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E5.8",
+      "set": "E5",
+      "title": "Phone card layout reuses the comparison cells",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E5.9",
+      "set": "E5",
+      "title": "One plain summary sentence per run, from the engine",
+      "pass": true,
+      "directPass": true
     },
     {
       "id": "E6.1",

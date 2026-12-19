@@ -1,0 +1,42 @@
+
+Eval harness 
+
+Decision date: 2026-12-21 (from data/seed.json)
+Harness check: ok every case belongs to a set in evals/floors.json
+Harness check: ok public/engine/index.js and public/seed.js equal src/engine and data/seed.json (run node scripts/stage-public.mjs)
+Harness check: ok gatingCases name real cases of their set, only on a set with gating false
+Harness check: ok evals/exact.mjs selfTest against the E1 hand calcs
+Harness check: ok data/answer-key.json matches the E1 literals in evals/cases.mjs
+Harness check: ok every E1 to E4 case gives the same result on both paths
+Harness check: ok pipeline output equals compare() output byte for byte
+
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           14/18   14/18     15     15        yes     RED
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    2/9     -         6      0         2 cases RED
+E6   Ledger          10/10   -         10     10        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+Case gating (E5): E5.1 GREEN, E5.2 GREEN
+
+Cases that reached the pipeline: 44 of 46 (not reached: E2.16, E2.18)
+
+Failing cases (11):
+  x E2.4 Expired quote: EXPIRED flag and export blocked until acknowledged approve not implemented yet (slice 6)
+  x E2.16 Acknowledged flags: holes, extras, getters, duplicates, unknown or unowned flags are refused The validation function is expected to return "true". Received false
+  x E2.17 Approval needs the latest recorded run of these exact inputs The validation function is expected to return "true". Received false
+  x E2.18 A refused append writes nothing and returns nothing The validation function is expected to return "true". Received false
+  x E5.3 Export disabled before approval, enabled after public/session.mjs or the page modules are missing
+  x E5.4 CSV escapes = + - @ cells approve not implemented yet (slice 6)
+  x E5.5 Audit log shows edits with old and new value, and the approval public/session.mjs or the page modules are missing
+  x E5.6 Stranger loop under 2 minutes (manual, timed once by Lakshya) ENOENT: no such file or directory, open '<scratch copy>/reviews/audit/stranger-loop.json'
+  x E5.7 Ledger download and check panel public/session.mjs or the page modules are missing
+  x E5.8 Phone card layout reuses the comparison cells the comparison table has class cards
+  x E5.9 One plain summary sentence per run, from the engine e.summarizeRun is not a function
+
+Gate: FAIL (1 gating set(s) or case(s) below floor)
+
+EXIT=1
+
+Run in a scratch copy of the slice-6 tree with src/engine/index.mjs replaced by main's version (git show main:src/engine/index.mjs), before public/session.mjs or any page code existed. 2026-12-18.

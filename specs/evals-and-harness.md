@@ -9,10 +9,10 @@ Prove that every number on the page is right and that the tool abstains when it 
 | Set | What it grades | Cases | Graded on |
 | --- | --- | --- | --- |
 | E1 Golden math | landed cost per quote vs a hand calculation | 15: 4 seeded quotes, 6 single-element checks, 4 Incoterm and mode checks, 1 formula check | exact to the cent |
-| E2 Traps | the engine must flag or abstain, not guess | 15 (E2.11 to E2.15 added at slice 2) | behavior: FLAG, ABSTAIN, BLOCK or RANK as expected |
+| E2 Traps | the engine must flag or abstain, not guess | 18 (E2.11 to E2.15 added at slice 2, E2.16 to E2.18 at slice 6) | behavior: FLAG, ABSTAIN, BLOCK or RANK as expected |
 | E3 Properties | rules that must hold for any input | 8 (E3.7 added at slice 1, E3.8 at slice 2) | checked over 500 generated random quotes |
 | E4 Ranking | sticker rank vs landed rank on seeded and generated RFQs | 5 | exact rank order |
-| E5 UI and exits | rendered page and exports | 6 | browser check plus file inspection |
+| E5 UI and exits | rendered page and exports | 9 (E5.7 to E5.9 added at slice 6) | view tree checks, CSV file checks, one hand-timed run |
 | E6 Ledger | append-only hash-chained log (added at slice 3) | 10 | exact hashes, tamper reasons, refusals |
 | E7 Pipeline | stages with ledger checkpoints and a halt switch (added at slice 4) | 8 | same output as compare(), exact event sequences and hashes, halts and refusals |
 Trap purity: each trap case changes one thing from a clean quote, so only one rule can catch it.
@@ -33,10 +33,10 @@ Trap purity: each trap case changes one thing from a clean quote, so only one ru
 | Set | Slice 0 baseline | Floor after the slice that makes it pass |
 | --- | --- | --- |
 | E1 | 0 of 10 | 15 of 15 (slice 1) |
-| E2 | 0 of 10 | 15 of 15 (slice 2) |
+| E2 | 0 of 10 | 15 of 15 (slice 2); 18 of 18 after the slice 6 audit |
 | E3 | 0 of 6 | 8 of 8 (slice 2) |
 | E4 | 0 of 5 | 5 of 5 (slice 1) |
-| E5 | 0 of 6 | 6 of 6 (slice 6) |
+| E5 | 0 of 6 | 9 of 9 after the slice 6 audit (Lakshya "floor yes", 2026-12-18) |
 | E6 | 0 of 10 (slice 3) | 10 of 10 (slice 3) |
 | E7 | 0 of 8 (slice 4) | 8 of 8 (slice 4) |
 Until a set's slice lands, it prints RED with its baseline and does not fail the gate (deliberately red, published). Once it passes, its floor becomes gating. Lowering a floor needs Lakshya's written OK in the decisions log, with a reason.

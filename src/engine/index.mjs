@@ -16,9 +16,6 @@ export function val(value, provenance) {
   return Object.freeze({ value, provenance });
 }
 
-class NotImplemented extends Error {
-  constructor(fn, slice) { super(`${fn} not implemented yet (slice ${slice})`); this.name = 'NotImplemented'; }
-}
 
 /** A deliberate refusal (spec section 11, slice 2). code is a short constant such as NOT_APPROVED. */
 export class Refusal extends Error {
@@ -329,26 +326,202 @@ function rankStage(s) {
   return out;
 }
 
+// ---------- Slice 6: approval, exports and the run summary (spec section 11, slice 6 rules; reliability slice-6 items 1 to 3) ----------
+/** Reason codes an approval may carry (spec section 11, slice 6). */
+export const REASON_CODES = Object.freeze(['LOWEST_LANDED', 'SUPPLIER_RELIABILITY', 'LEAD_TIME', 'QUALITY_OR_FIT', 'EXISTING_RELATIONSHIP', 'DUAL_SOURCE', 'OTHER']);
+/** CSV columns, in order (docs/export-fields.md). */
+export const EXPORT_COLUMNS = Object.freeze(['rfq_id', 'quote_id', 'supplier_name', 'award', 'landed_rank', 'sticker_rank', 'incoterm', 'currency', 'order_qty',
+  'sticker_unit_price_usd', 'landed_unit_cost_usd', 'total_landed_usd', 'goods_usd', 'freight_usd', 'insurance_usd', 'duty_usd', 'mpf_usd', 'hmf_usd',
+  'broker_fee_usd', 'tooling_nre_usd', 'payment_terms_usd', 'in_transit_carrying_usd', 'excess_moq_memo_usd', 'flags', 'rfq_flags', 'decision_date',
+  'approved_by', 'reason_code', 'override', 'approved_at', 'ledger_head', 'data_label']);
+const LINE_COLUMNS = [['goods_usd', 'Goods'], ['freight_usd', 'Freight'], ['insurance_usd', 'Insurance'], ['duty_usd', 'Duty'], ['mpf_usd', 'MPF'], ['hmf_usd', 'HMF'],
+  ['broker_fee_usd', 'Broker fee'], ['tooling_nre_usd', 'Tooling / NRE'], ['payment_terms_usd', 'Payment terms'], ['in_transit_carrying_usd', 'In-transit carrying']];
+const AFTER_RUN = new Set(['FLAG_ACKNOWLEDGED', 'OVERRIDE', 'APPROVAL', 'EXPORT']);
+const flagTotal = (out) => Object.keys(out.flags).reduce((n, k) => n + out.flags[k].length, 0);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** Counts and one plain sentence for a run. quotesIn counts every quote sent in, including ones not ranked. */
+export function summarizeRun(comparison) {
+  if (!COMPARISONS.has(comparison)) throw new Refusal('NOT_A_COMPARISON', 'summarizeRun needs the output of compare()');
+  const ranked = comparison.ranked.length, needsInput = comparison.abstained.length, quotesIn = ranked + needsInput, flagCount = flagTotal(comparison);
+  const sentence = `${plural(quotesIn, 'quote', 'quotes')} in: ${ranked} ranked, ${needsInput} ${needsInput === 1 ? 'needs' : 'need'} input. ${plural(flagCount, 'flag', 'flags')}${needsInput ? ', counting NEEDS INPUT' : ''}.`;
+  return Object.freeze({ quotesIn, ranked, needsInput, flagCount, sentence });
+}
+
+// A list read by index through descriptors: no holes, no extra keys, no getters, no duplicates, not a Proxy. Else null.
+function plainList(v) {
+  try {
+    if (!Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype || Reflect.ownKeys(v).length !== v.length + 1) return null;
+    const out = [];
+    for (let i = 0; i < v.length; i++) { const r = readData(v, i); if (!r.ok || typeof r.value !== 'string') return null; out.push(r.value); }
+    if (new Set(out).size !== out.length) return null;
+    structuredClone(v); // throws on a Proxy; every element is already known to be plain data
+    return out;
+  } catch { return null; }
+}
+const readOpts = (options, keys, fn) => {
+  try { const o = options !== null && typeof options === 'object' ? options : null; return keys.map((k) => o?.[k]); }
+  catch { throw new Refusal('NOT_A_LEDGER', `${fn} options could not be read`); }
+};
+const checkAt = (ledger, at) => {
+  const lastAt = ledger.entries().at(-1)?.at;
+  if (!validAt(at) || (lastAt !== undefined && at < lastAt)) throw new Refusal('BAD_TIME', 'time must be YYYY-MM-DDTHH:MM:SSZ and not earlier than the last event');
+};
+
 /**
- * Human approval. Slice 2 builds the refusals only (spec section 11); the success path lands in slice 6.
+ * Human approval, recorded before it counts (spec section 11, slice 6 rules).
  * decision = { reviewer, reasonCode, awardQuoteId, acknowledgedFlags: string[] }
+ * options = { ledger, at, inputs: { rfq, quotes, assumptions } }: the ledger holding this comparison's latest run and the inputs that run used.
+ * Appends FLAG_ACKNOWLEDGED (one per acknowledged flag), OVERRIDE (when the award is not landed rank 1), then APPROVAL, or nothing.
+ * Returns a frozen, branded approved record; only this record can be exported.
  */
-export function approve(comparison, decision) {
+export function approve(comparison, decision, options) {
   if (!COMPARISONS.has(comparison)) throw new Refusal('NOT_A_COMPARISON', 'approve needs the output of compare()');
   if (decision === null || typeof decision !== 'object') throw new Refusal('BAD_DECISION', 'decision must be an object');
   const { reviewer, reasonCode, awardQuoteId, acknowledgedFlags } = decision;
-  if (typeof reviewer !== 'string' || reviewer.trim() === '') throw new Refusal('MISSING_REVIEWER', 'a reviewer name is required');
-  if (typeof reasonCode !== 'string' || !/^[A-Z_]{1,40}$/.test(reasonCode)) throw new Refusal('BAD_REASON_CODE', 'reason code must be 1 to 40 capital letters or underscores');
-  if (!comparison.ranked.some((x) => x.id === awardQuoteId)) throw new Refusal('AWARD_NOT_RANKED', 'the awarded quote must be ranked');
-  if (!Array.isArray(acknowledgedFlags) || !acknowledgedFlags.every((f) => typeof f === 'string')) throw new Refusal('BAD_DECISION', 'acknowledgedFlags must be a list of flag names');
-  if (comparison.flags[awardQuoteId].includes('EXPIRED') && !acknowledgedFlags.includes('EXPIRED')) throw new Refusal('UNACKNOWLEDGED_FLAG', 'the awarded quote is EXPIRED; acknowledge it first');
-  throw new NotImplemented('approve', 6);
+  if (typeof reviewer !== 'string' || !/[\p{L}\p{N}]/u.test(reviewer)) throw new Refusal('MISSING_REVIEWER', 'a reviewer name is required');
+  if (!T.reviewer(reviewer)) throw new Refusal('BAD_REVIEWER', 'the reviewer name has a character that is not allowed, a leading or trailing space, or is over 80 characters');
+  if (typeof reasonCode !== 'string' || !/^[A-Z_]{1,40}$/.test(reasonCode) || !REASON_CODES.includes(reasonCode)) throw new Refusal('BAD_REASON_CODE', 'reason code must be one of the listed codes');
+  const award = comparison.ranked.find((x) => x.id === awardQuoteId);
+  if (!award) throw new Refusal('AWARD_NOT_RANKED', 'the awarded quote must be ranked');
+  const carried = comparison.flags[awardQuoteId];
+  const acked = plainList(acknowledgedFlags);
+  if (!acked || !acked.every((f) => FLAG_NAMES.has(f) && carried.includes(f))) throw new Refusal('BAD_DECISION', 'acknowledgedFlags must be a plain list of flags the awarded quote carries');
+  if (carried.includes('EXPIRED') && !acked.includes('EXPIRED')) throw new Refusal('UNACKNOWLEDGED_FLAG', 'the awarded quote is EXPIRED; acknowledge it first');
+  const override = award.landedRank !== 1;
+  if (override && reasonCode === 'LOWEST_LANDED') throw new Refusal('OVERRIDE_REASON', 'the awarded quote is not landed rank 1, so the reason cannot be LOWEST_LANDED');
+  if (comparison.flags._rfq.includes('DATE CHECKS SKIPPED')) throw new Refusal('DATE_CHECKS_SKIPPED', 'expiry was never checked because the decision date is missing; fix the date first');
+  const [ledger, at, inputs] = readOpts(options, ['ledger', 'at', 'inputs'], 'approve');
+  if (!LEDGERS.has(ledger)) throw new Refusal('NOT_A_LEDGER', 'approve needs the ledger from createLedger() that recorded the run');
+  checkAt(ledger, at);
+  const outputHash = stageHash(comparison);
+  const list = ledger.entries();
+  const run = list.findLast((x) => x.type === 'COMPARE_RUN' && x.payload.outputHash === outputHash);
+  if (!run) throw new Refusal('NOT_RECORDED', 'this ledger has no run with this output');
+  // Only approval and export events may follow the run; a newer run or edit (always non-empty) makes it stale.
+  if (list.slice(run.seq + 1).some((x) => !AFTER_RUN.has(x.type))) throw new Refusal('STALE_COMPARISON', 'a newer run or edit came after this comparison');
+  let rfq, quotes, now;
+  try { ({ rfq, quotes } = inputs); now = inputsHashOf(rfq, quotes, inputs.assumptions); } catch { now = null; }
+  if (now !== run.payload.inputsHash) throw new Refusal('INPUTS_CHANGED', 'the inputs differ from the ones this run used');
+  // Snapshot (reliability slice-6 R5): plain data only, read once; the CSV never reads the caller's inputs again.
+  const snap = { quotes: {} };
+  const rId = readData(rfq, 'id'), rToday = readData(rfq, 'today');
+  if (!rId.ok || !nameOk(40)(rId.value)) throw new Refusal('BAD_INPUTS', 'rfq.id must be 1 to 40 visible characters');
+  if (!rToday.ok || dayNumber(rToday.value) === null) throw new Refusal('BAD_INPUTS', 'rfq.today must be a real date');
+  snap.rfqId = rId.value; snap.decisionDate = rToday.value;
+  for (const r of comparison.ranked) {
+    let q = null;
+    for (let i = 0; i < quotes.length && !q; i++) { const d = readData(quotes, i); if (d.ok && readData(d.value, 'id').value === r.id) q = d.value; }
+    const [sup, inc, cur] = ['supplier', 'incoterm', 'currency'].map((k) => (q ? readData(q, k) : { ok: false }));
+    if (!sup.ok || !nameOk(120)(sup.value)) throw new Refusal('BAD_INPUTS', `quote ${r.id}: supplier name must be 1 to 120 visible characters with no tab, line break or control character`);
+    if (!inc.ok || !cur.ok || !T.text120(inc.value) || !T.text120(cur.value)) throw new Refusal('BAD_INPUTS', `quote ${r.id}: incoterm and currency must be plain text`);
+    snap.quotes[r.id] = Object.freeze({ supplier: sup.value, incoterm: inc.value, currency: cur.value });
+  }
+  const ackOrdered = carried.filter((f) => acked.includes(f));
+  const events = [
+    ...ackOrdered.map((flag) => ['FLAG_ACKNOWLEDGED', { quoteId: awardQuoteId, flag }]),
+    ...(override ? [['OVERRIDE', { quoteId: awardQuoteId, field: 'award', old: comparison.ranked[0].id, new: awardQuoteId, reasonCode }]] : []),
+    ['APPROVAL', { reviewer, reasonCode, awardQuoteId, acknowledgedFlags: ackOrdered, outputHash }],
+  ];
+  if (list.length + events.length > LEDGER_MAX) throw new Refusal('LEDGER_FULL', `the ledger holds at most ${LEDGER_MAX} events`);
+  if (events.some(([type, p]) => !cleanPayload(type, p))) throw new Refusal('BAD_PAYLOAD', 'an approval event did not pass the ledger check');
+  let last;
+  for (const [type, p] of events) last = ledger.append(type, p, at);
+  const out = deepFreeze({ comparison, reviewer, reasonCode, awardQuoteId, acknowledgedFlags: ackOrdered, override, approvalSeq: last.seq, approvalHash: last.hash,
+    approvedAt: at, outputHash, inputsHash: run.payload.inputsHash, snapshot: { ...snap, quotes: Object.freeze(snap.quotes) } });
+  APPROVED.add(out);
+  return out;
 }
 
-/** Exits by contract: accepts only an ApprovedComparison from approve(), else refuses. Writing the CSV lands in slice 6. */
-export function exportCsv(approvedComparison) {
-  if (!APPROVED.has(approvedComparison)) throw new Refusal('NOT_APPROVED', 'export needs an approved comparison');
-  throw new NotImplemented('exportCsv', 6);
+// CSV text cells (RFC 4180 quoting). A leading = + - @ tab or CR gets an apostrophe so spreadsheets do not run it.
+const csvText = (v) => `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replaceAll('"', '""')}"`;
+const csvCents = (c) => {
+  if (!Number.isSafeInteger(c) || c < 0) throw new TypeError('csv money must be non-negative integer cents');
+  const s = String(c).padStart(3, '0'); return `${s.slice(0, -2)}.${s.slice(-2)}`;
+};
+const csvUnit = (x) => { if (!/^\d+(\.\d{1,4})?$/.test(String(x))) throw new TypeError('csv unit needs at most 4 decimals'); const [w, f = ''] = String(x).split('.'); return `${w}.${f.padEnd(4, '0')}`; };
+const csvInt = (n) => { if (!Number.isSafeInteger(n) || n < 0) throw new TypeError('csv integer'); return String(n); };
+// Split CSV text back into raw cells with a small state machine (not split(',')), for the self check.
+function csvCells(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { cell += ch; if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } continue; }
+    if (ch === '"') { q = true; cell += ch; } else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\r' && text[i + 1] === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; } else cell += ch;
+  }
+  if (q || cell !== '' || row.length) return null;
+  return rows;
+}
+function approvedTail(approved, options, formats, fn) {
+  if (!APPROVED.has(approved)) throw new Refusal('NOT_APPROVED', 'export needs an approved comparison');
+  const [ledger, at, asked] = readOpts(options, ['ledger', 'at', 'format'], fn);
+  const format = formats.length === 1 ? formats[0] : asked; // the summary has one format and the caller does not name it
+  if (!formats.includes(format)) throw new Refusal('BAD_FORMAT', `format must be ${formats.join(' or ')}`);
+  if (!LEDGERS.has(ledger)) throw new Refusal('NOT_A_LEDGER', `${fn} needs the ledger that holds the approval`);
+  const list = ledger.entries();
+  const ap = list[approved.approvalSeq];
+  if (!ap || ap.type !== 'APPROVAL' || ap.hash !== approved.approvalHash) throw new Refusal('APPROVAL_NOT_IN_LEDGER', 'this ledger does not hold the approval');
+  if (list.slice(ap.seq + 1).some((x) => x.type !== 'EXPORT')) throw new Refusal('STALE_APPROVAL', 'something other than an export came after the approval');
+  checkAt(ledger, at);
+  if (list.length + 1 > LEDGER_MAX) throw new Refusal('LEDGER_FULL', `the ledger holds at most ${LEDGER_MAX} events`);
+  return { ledger, at, format };
+}
+function release(ledger, at, format, approved, text, rowCount, extra) {
+  const fileHash = sha256Hex(text);
+  const e = ledger.append('EXPORT', { format, approvalSeq: approved.approvalSeq, rowCount, fileHash }, at);
+  return Object.freeze({ text, fileHash, rowCount, exportSeq: e.seq, ...extra });
+}
+
+/**
+ * Exits by contract: only an approved record from approve(), only with the ledger that holds it, and only while nothing
+ * but exports came after the approval. options = { ledger, at, format: 'csv' or 'dry-run' }. Appends one EXPORT.
+ * Returns frozen { text, fileName, fileHash, rowCount, exportSeq }. text is UTF-8 CSV, no BOM, CRLF line ends.
+ */
+export function exportCsv(approved, options) {
+  const { ledger, at, format } = approvedTail(approved, options, ['csv', 'dry-run'], 'exportCsv');
+  const c = approved.comparison, sn = approved.snapshot;
+  const rows = [EXPORT_COLUMNS.map(csvText)];
+  for (const r of c.ranked) {
+    const res = c.results[r.id], q = sn.quotes[r.id];
+    const line = (name) => { const l = res.lines.find((x) => x.name === name); if (!l) throw new TypeError(`line ${name} missing`); return csvCents(l.amount); };
+    const unit = csvUnit(dollars4(divR(BigInt(res.totalLanded) * 100n, BigInt(res.orderQty))));
+    if (unit !== csvUnit(res.unitLanded)) throw new TypeError('landed unit does not match the total');
+    const memo = res.memo[0].amount;
+    const cell = {
+      rfq_id: csvText(sn.rfqId), quote_id: csvText(r.id), supplier_name: csvText(q.supplier), award: csvText(r.id === approved.awardQuoteId ? 'YES' : 'NO'),
+      landed_rank: csvInt(r.landedRank), sticker_rank: csvInt(r.stickerRank), incoterm: csvText(q.incoterm), currency: csvText(q.currency), order_qty: csvInt(res.orderQty),
+      sticker_unit_price_usd: csvUnit(r.unitSticker), landed_unit_cost_usd: unit, total_landed_usd: csvCents(res.totalLanded),
+      ...Object.fromEntries(LINE_COLUMNS.map(([col, name]) => [col, line(name)])),
+      excess_moq_memo_usd: memo === null ? csvText('NEEDS INPUT') : csvCents(memo),
+      flags: csvText(c.flags[r.id].join('; ')), rfq_flags: csvText(c.flags._rfq.join('; ')), decision_date: csvText(sn.decisionDate),
+      approved_by: csvText(approved.reviewer), reason_code: csvText(approved.reasonCode), override: csvText(approved.override ? 'YES' : 'NO'),
+      approved_at: csvText(approved.approvedAt), ledger_head: csvText(approved.approvalHash), data_label: csvText('SYNTHETIC'),
+    };
+    rows.push(EXPORT_COLUMNS.map((k) => cell[k]));
+  }
+  const text = rows.map((r) => r.join(',') + '\r\n').join('');
+  const back = csvCells(text); // self check (reliability slice-6 R8): the text parses back to exactly the cells meant
+  if (!back || back.length !== rows.length || back.some((r, i) => r.length !== rows[i].length || r.some((x, j) => x !== rows[i][j]))) throw new Refusal('EXPORT_MISMATCH', 'the CSV did not read back to the cells it was built from');
+  return release(ledger, at, format, approved, text, c.ranked.length, { fileName: `synthetic-rfq-comparison-${approved.outputHash.slice(0, 8)}.csv` });
+}
+
+/** The printable one-page summary, recorded like a CSV export (format 'summary'). Returns frozen { lines, text, fileHash, rowCount, exportSeq }. */
+export function exportSummary(approved, options) {
+  const { ledger, at } = approvedTail(approved, options, ['summary'], 'exportSummary');
+  const c = approved.comparison, sn = approved.snapshot, s = summarizeRun(c);
+  const lines = [
+    'SYNTHETIC DATA. Concept prototype, not built by or for Slip Robotics. Rates illustrative, verify with your customs broker.',
+    `RFQ ${sn.rfqId}, decision date ${sn.decisionDate}.`,
+    s.sentence,
+    ...c.ranked.map((r) => `Landed rank ${r.landedRank}: ${r.id}, ${sn.quotes[r.id].supplier}. Landed $${csvUnit(r.unitLanded)} per unit, total $${money(BigInt(c.results[r.id].totalLanded))}. Sticker rank ${r.stickerRank}. Flags: ${c.flags[r.id].join('; ') || 'none'}.`),
+    ...c.abstained.map((a) => `Not ranked: ${a.id ?? 'a quote with no id'}, needs ${a.needs.join(', ')}.`),
+    ...(c.flags._rfq.length ? [`Whole RFQ flags: ${c.flags._rfq.join('; ')}.`] : []),
+    `Awarded: ${approved.awardQuoteId}. Override of landed rank: ${approved.override ? 'yes' : 'no'}. Reason: ${approved.reasonCode}. Acknowledged flags: ${approved.acknowledgedFlags.join('; ') || 'none'}.`,
+    `Approved by ${approved.reviewer} at ${approved.approvedAt} (time reported by the browser).`,
+    `Approval event hash: ${approved.approvalHash}.`,
+  ];
+  return release(ledger, at, 'summary', approved, lines.map((l) => l + '\n').join(''), c.ranked.length, { lines: Object.freeze(lines) });
 }
 
 // ---------- Slice 3: append-only, hash-chained ledger (spec section 11, slice 3 rules and format detail) ----------
@@ -422,10 +595,14 @@ export function canonicalJson(x, depth = 0) {
 // Payload schemas (reliability slice-3 item 5). Every field required, no others; refusals name the field, never the value.
 const FORBIDDEN_CHARS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
 const FLAG_NAMES = new Set(['DDP CHECK', 'EXCESS MOQ', 'FX EXPOSURE', 'USMCA CHECK', 'MODE MISMATCH', 'INPUT CONFLICT', 'VALIDITY UNKNOWN', 'EXPIRED', 'LATE RISK']);
+// Name rule (reliability slice-6 item 2.1): a fixed list of invisible, control, format, private-use and non-ASCII space code points,
+// so Node and every browser agree; no leading space or mark, no trailing space, at least one letter or digit; length in UTF-16 units.
+const NAME_BAD = /[\u0000-\u001F\u007F-\u009F\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\u0600-\u0605\u06DD\u070F\u08E2\uFDD0-\uFDEF\uFFFE\uFFFF\u{110BD}\u{110CD}\u{13430}-\u{13455}\u{1FFFE}\u{1FFFF}\u{2FFFE}\u{2FFFF}\u{3FFFE}\u{3FFFF}\u{4FFFE}\u{4FFFF}\u{5FFFE}\u{5FFFF}\u{6FFFE}\u{6FFFF}\u{7FFFE}\u{7FFFF}\u{8FFFE}\u{8FFFF}\u{9FFFE}\u{9FFFF}\u{AFFFE}\u{AFFFF}\u{BFFFE}\u{BFFFF}\u{CFFFE}\u{CFFFF}\u{DFFFE}\u{DFFFF}\u{EFFFE}\u{EFFFF}\uE000-\uF8FF\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}\u{F0000}-\u{10FFFF}]/u;
+const nameOk = (max) => (v) => typeof v === 'string' && v.length >= 1 && v.length <= max && v.isWellFormed() && !NAME_BAD.test(v) && !/^[ \p{M}]/u.test(v) && !v.endsWith(' ') && /[\p{L}\p{N}]/u.test(v);
 const str = (max, min = 0) => (v) => typeof v === 'string' && v.length >= min && v.length <= max && v.isWellFormed() && !FORBIDDEN_CHARS.test(v);
 const T = {
   text120: str(120), id: str(40, 1),
-  reviewer: (v) => str(80, 1)(v) && v.trim() !== '',
+  reviewer: nameOk(80),
   path: (v) => typeof v === 'string' && v.length <= 80 && /^[A-Za-z][A-Za-z0-9]{0,39}(\.[A-Za-z0-9]{1,40}){0,3}$/.test(v),
   hash64: (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v),
   count: (v) => Number.isSafeInteger(v) && !Object.is(v, -0) && v >= 0 && v <= BIG,
@@ -441,7 +618,7 @@ const SCHEMAS = Object.assign(Object.create(null), {
   INPUT_EDITED: { scope: oneOf('quote', 'rfq', 'assumption'), target: (v, p) => (p.scope === 'quote' ? T.id(v) : v === null), field: T.path, old: T.scalar, new: T.scalar },
   COMPARE_RUN: { inputsHash: T.hash64, outputHash: T.hash64, rankedIds: list(T.id, 1000), flagCount: T.count },
   FLAG_ACKNOWLEDGED: { quoteId: T.id, flag: T.flagName },
-  APPROVAL: { reviewer: T.reviewer, reasonCode: T.reasonCode, awardQuoteId: T.id, acknowledgedFlags: list(T.flagName, 9), outputHash: T.hash64 },
+  APPROVAL: { reviewer: T.reviewer, reasonCode: (v) => REASON_CODES.includes(v), awardQuoteId: T.id, acknowledgedFlags: list(T.flagName, 9), outputHash: T.hash64 },
   EXPORT: { format: oneOf('csv', 'summary', 'dry-run'), approvalSeq: (v) => T.count(v) && v < 10_000, rowCount: T.count, fileHash: T.hash64 },
   OVERRIDE: { quoteId: T.id, field: T.path, old: T.scalar, new: T.scalar, reasonCode: T.reasonCode },
   STAGE_CHECKPOINT: { stage: oneOf(...STAGES), inHash: T.hash64, outHash: T.hash64 },
