@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-19T08:49:08.236Z",
-  "commit": "b00bc99",
+  "date": "2026-12-19T09:17:31.428Z",
+  "commit": "e661dbb",
   "strict": false,
   "summary": {
     "E1": {
@@ -13,7 +13,7 @@
     "E2": {
       "passed": 18,
       "total": 18,
-      "floor": 15,
+      "floor": 18,
       "direct": 18,
       "pipeline": 18
     },
@@ -34,13 +34,9 @@
     "E5": {
       "passed": 9,
       "total": 9,
-      "floor": 6,
+      "floor": 9,
       "direct": 9,
-      "pipeline": null,
-      "gatingCases": {
-        "E5.1": true,
-        "E5.2": true
-      }
+      "pipeline": null
     },
     "E6": {
       "passed": 10,

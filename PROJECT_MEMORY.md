@@ -81,32 +81,30 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Resume PDF in the repo root (Lakshya, "Don't add resume"): never committed, .gitignore not changed. Accepted exception to security slice-1 HIGH-1. Commits stage files by name and the staged list is checked for any .pdf before each commit.
 - 2026-12-18: An internal product term from the call and two call quotes reached the first public commit. History rewritten (Lakshya, "Yes, rewrite"): main moved from e1c890b to 9d2c838 the same day. The old commit is unreferenced but stays fetchable by its SHA on GitHub until GitHub purges it; only GitHub Support can force that.
 
-## Current state (2026-12-18, slice 5 done: activity-auditor PASS after two re-checks)
+## Current state (2026-12-19, slice 6 done: activity-auditor PASS on re-audit; PR #7 open)
 | Piece | Built | Green |
 | --- | --- | --- |
 | PROJECT_MEMORY.md | yes | n/a |
 | CLAUDE.md standards | yes | n/a |
-| Spec v1 | draft; slice 0 to 5 rules and the ledger format detail approved and recorded in section 11 | n/a |
+| Spec v1 | draft; slice 0 to 6 rules, the ledger format detail and the light theme approved and recorded in section 11 | n/a |
 | Feature file | draft | awaiting Lakshya |
-| Agents (6) | yes | all six run at slice 0 (reviews/) |
-| Evals spec + 60 cases | E1.1 to E1.15 hand calcs; E2.11 to E2.15, E3.7, E3.8, E6.1 to E6.10, E7.1 to E7.8 added (evals/CASES.md) | stale lines fixed at slice 2 |
-| Starter scaffold (engine stubs, seed data, CI to Vercel) | yes; seed has MPF FY2027 and intlFreightInsuranceInPrice | n/a |
-| Harness (evals/run.mjs, 68 cases as code) | yes; runs data/generate.mjs --check, prints the decision date, self-checks exact.mjs and the answer key, runs E1 to E4 on both paths (direct and pipeline) and fails on any difference | E1 15/15, E2 15/15, E3 8/8, E4 5/5 on both paths, E6 10/10, E7 8/8 GREEN and gating; E5 2/6 RED as a set (slice 6), with E5.1 and E5.2 gating case by case (floors.json gatingCases); harness also fails if public/engine/index.js or public/seed.js drifts |
-| Research: existing tools, skills and libraries | yes (research/) | n/a; design tokens captured 2026-12-18 (see Research) |
-| Repo | public, Lakshya2905/slip-rfq-landed-cost, main protected (evals required, admins enforced, no force push) | evals check green on main |
-| Engine + asserted examples | yes; integer-cent math, 10 lines with formula and per-input provenance, full validation with allow-lists and real dates, separate flags step (never changes numbers), no clock reads, branded frozen output, refusal-only approve and export; append-only hash-chained ledger (createLedger, verifyJsonl, pure-JS SHA-256, canonical JSON); evals/exact.mjs and evals/ledger-golden.mjs independent checks; slice 4: compare() is four stages and runPipeline adds ledger checkpoints, a halt switch and change checks | E1 to E4, E6 and E7 green |
-| Page / UI | yes (slice 5): static page in public/, read-only, runPipeline with a fresh ledger per run, three fixed what-if scenarios recorded as INPUT_EDITED, comparison in landed rank order, flags by cause, needs-input block, per-quote lines with formula and inputs, run record, roadmap panel; textContent only; no approve or export yet | E5.1, E5.2 green; hand-checked in Chromium at 1280 and 390 px (reviews/audit/slice-5-screens/) |
-| Demo-live deploy | no; Vercel not linked, deploy job fails until secrets are set | no |
+| Agents (6) | yes | all six run every slice (reviews/) |
+| Evals spec and cases | E1 to E7 in evals/CASES.md; slice 6 added E2.16 to E2.18 and E5.3 to E5.9 | n/a |
+| Harness (evals/run.mjs) | yes; also checks the page copies of engine and seed, the vercel.json security headers, and that gate.yml copies vercel.json into public/ before deploying | E1 15/15, E2 18/18, E3 8/8, E4 5/5, E5 9/9, E6 10/10, E7 8/8, all gating (E2 floor 18, E5 floor 9 raised 2026-12-19 per "floor yes") |
+| Engine | yes; slice 6 adds approve() for one recorded run (one approval per run, ALREADY_APPROVED), exportCsv with self-check and formula escaping, exportSummary, summarizeRun | green |
+| Page / UI | yes; light theme, sidebar, four tabs (Compare, Cost details, Approve and export, Audit log), session ledger, approval form, CSV, dry run, print summary, run record download and check panel, phone cards; CSP and four headers in vercel.json | E5 9/9; QA 4 findings fixed (reviews/audit/slice-6-qa.md); Lakshya hand-checked downloads and print, timed loop 90 s |
+| Demo-live deploy | preview only, deployed from the local CLI; all five headers verified on the preview; production waits for merge to main plus the three GitHub secrets | preview yes, production no |
 | Sent to the sourcing lead | no | no |
 
 ## Open questions (awaiting Lakshya)
 - Vercel: `vercel link` appears done (.vercel exists, 2026-12-18); still add VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID repo secrets (his logins).
 
 ## Next steps
-1. Slice 6 (approval and exits): build-interviewer checkpoint first. Carried from slice 5: CSP before or with any free-text editor (security slice-5, reliability slice-5 item 8); check ids before they go into view paths if ids become editable (security slice-5 LOW-4); a phone card layout for the 6-column table (idea, not built); Safari, Firefox and screen-reader checks not done. Open ideas for Lakshya: E2.12 USMCA half (checkpoint slice-2); slice 3 ideas 1 to 3; slice 4 ideas 1 to 3; reliability slice-4 8.6 (preflight for 5 free ledger slots). Existing defects P1 to P4 (reliability slice-4 8.5) each need a new E2 case and his OK.
+0. Next slice (Lakshya's asks, 2026-12-19): add your own quote with a form, and several approval reasons plus a note. Reading a submitted PDF is roadmap F2, after Feature 1. Then spec slice 7: LIMITS.md (add the isWellFormed browser floor, audit N3), production deploy and curl -sI of production headers (security delta LOW-7), pin actions to SHAs (LOW-8).
+1. Done at slice 6, kept for history: Slice 6 (approval and exits): build-interviewer checkpoint first. Carried from slice 5: CSP before or with any free-text editor (security slice-5, reliability slice-5 item 8); check ids before they go into view paths if ids become editable (security slice-5 LOW-4); a phone card layout for the 6-column table (idea, not built); Safari, Firefox and screen-reader checks not done. Open ideas for Lakshya: E2.12 USMCA half (checkpoint slice-2); slice 3 ideas 1 to 3; slice 4 ideas 1 to 3; reliability slice-4 8.6 (preflight for 5 free ledger slots). Existing defects P1 to P4 (reliability slice-4 8.5) each need a new E2 case and his OK.
 2. Slice 6 needs Lakshya: E2.4 must pass a ledger once approve() records first, and approve() should require a COMPARE_RUN with a matching outputHash (reliability slice-3 W1, slice-4 5.7, security slice-4 LOW-2); refuse invisible characters in reviewer names (security slice-3 LOW-1).
 3. Slice 5 UI must render every engine string with textContent and wrap compare() in try/catch (security slice-1 LOW-1, slice-2 LOW-1, LOW-3). Slice 6: reject sparse acknowledgedFlags, escape CSV cells (slice-2 LOW-2, LOW-3).
-3. Slice 7 LIMITS.md adds the slice 4 limits (stage crashes leave an incomplete run, fingerprint limits LOW-1 and LOW-6). Security headers and CSP (M3) land at slice 7, and before slice 5 ships editable fields.
+3. Slice 7 LIMITS.md adds the slice 4 limits (stage crashes leave an incomplete run, fingerprint limits LOW-1 and LOW-6). Security headers and CSP landed at slice 6.
 3. Build slices 1 to 7 with activity-auditor PASS on each, deploy, verify as a stranger, draft the note to the sourcing lead for Lakshya's OK.
 
 ## Scars

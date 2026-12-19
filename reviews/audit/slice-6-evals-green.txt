@@ -18,13 +18,12 @@ Harness check: ok pipeline output equals compare() output byte for byte
 
 Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
 E1   Golden math     15/15   15/15     15     15        yes     GREEN
-E2   Traps           18/18   18/18     15     15        yes     GREEN
+E2   Traps           18/18   18/18     18     18        yes     GREEN
 E3   Properties      8/8     8/8       8      8         yes     GREEN
 E4   Ranking         5/5     5/5       5      5         yes     GREEN
-E5   UI and exits    9/9     -         6      0         2 cases GREEN
+E5   UI and exits    9/9     -         9      9         yes     GREEN
 E6   Ledger          10/10   -         10     10        yes     GREEN
 E7   Pipeline        8/8     -         8      8         yes     GREEN
-Case gating (E5): E5.1 GREEN, E5.2 GREEN
 
 Cases that reached the pipeline: 44 of 46 (not reached: E2.16, E2.18)
 

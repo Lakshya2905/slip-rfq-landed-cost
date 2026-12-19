@@ -242,3 +242,65 @@ Credit by name: reliability-architect for L1, L2 and R12 (the header gap it pred
 | N5 screenshots predate QA fixes | Fresh screenshots taken with the F3 click-through. |
 | N6 red-first method | Accepted as recorded; ALREADY_APPROVED was red first in history.csv. |
 | 7b current state | PROJECT_MEMORY.md current state updated after PASS, per CLAUDE.md step 8. |
+
+## Re-audit (2026-12-19)
+
+Auditor: activity-auditor. Scope: `git log 5816a44^..HEAD` on slice-6 (5816a44, e661dbb), checked against gaps F1 to F3 and notes N1 to N6 and 7b above. In the repo I changed only this file (the harness rewrote evals/results/). The mutation ran in a scratch copy made by `git archive HEAD`, at /private/tmp/claude-501/s/023414247870/scratchpad/reaudit6. I printed no PRIVATE_NOTES.md term.
+
+### Verdict: PASS
+
+One-line reason: all three blocking gaps are closed with evidence I re-checked by mechanism. The harness is green in normal and strict mode with exit 0. The LOW-6 fix fails the gate when the copy line is commented out. The remaining items are conditions for merge, not gaps.
+
+### Gap by gap
+
+| Gap | Status | Evidence |
+| --- | --- | --- |
+| F1 security delta | Closed | reviews/security/slice-6.md "## Delta review (changes after the first review)": PASS, 0 HIGH, 0 MEDIUM, 3 LOW (LOW-6, 7, 8). It covers the light theme and redesign (check 1, check 11, tokens.css and style.css read in full; check 8 finds no url() or @import), the tabs (check 2: `value` allow-listed against TABS at view.mjs:280), 265e9fd (check 4: ALREADY_APPROVED comes before any append, E2.16), be2cca6 (check 5: NOTHING_TO_CHECK, sticky status) and 33ed7b0 (check 6: only vercel.json is copied, public/vercel.json is git-ignored, /vercel.json returns 404 on the preview). It also has a table of the moved line references. "Builder response to the delta review" records LOW-6 as fixed and LOW-7 and LOW-8 as carried, each with an owner and time. |
+| F1 LOW-6 fix, re-run by me | Confirmed | evals/run.mjs:39-40 now needs `^ {10}cp vercel\.json public\/vercel\.json` and needs it to come before `vercel@69.5.0 deploy`. In the scratch copy, the real gate.yml:34 gave exit 0. With the line commented (`# cp vercel.json ...` on line 34) the run printed `Harness check: FAIL ... gate.yml must copy vercel.json into public/ before deploying`, then `Gate: FAIL (1 gating set(s) or case(s) below floor)`, exit 1. With the file restored, exit 0. This matches the builder's claim. |
+| F2 light theme in spec | Closed | Spec section 11, slice 6 block (line 207): "Light theme replaces "Slip's look" (Lakshya, 2026-12-19, "Yes, record it"; asked 2026-12-18: "use lighter theme")". The line covers each part F2 asked for: the neutrals are chosen and listed, #4f5ee8 and the radii stay, the seen-twice rule now applies only to the kept values, every text pair is 4.5:1 or better (lowest 4.85), and it supersedes section 9 item 5 for colors. It cites his approval, which the coordinator context confirms ("Yes, record it (Recommended)"). public/tokens.css:1 now points to that line. The decisions log has a matching 2026-12-19 line. |
+| F3 hand pass | Closed (self-reported, accepted) | reviews/audit/slice-6-qa.md "Hand pass by Lakshya (audit F3, approved Q5 (a)), 2026-12-19": Download CSV, Print one-page summary and Download run record all worked, and the CSV opened in a spreadsheet. The quote matches his chat message: "all three worked, csv opened fine, yes incognito". I accept this as his own evidence, the same as E5.6. The "Not covered" line was narrowed honestly. |
+| N2 | Closed | "One approval per run" moved from the slice 2 block into the slice 6 block (spec line 206; diff shows it removed at the old line 138). Line 205 now lists ALREADY_APPROVED (engine) and NOTHING_TO_CHECK (page only). |
+| N4 | Closed | stranger-loop.json url is a preview url (`...-6jbyauhlk-...vercel.app`). slice-6-qa.md records "Its url was recorded by the builder; Lakshya did not name it" and that he confirmed incognito. Note: this went into slice-6-qa.md, not the decisions log as N4 asked. The record exists, so I do not count it as a gap. |
+| N5 | Closed | final-desktop-compare.jpg and final-phone-390.jpg are dated 04:14 Dec 19, after be2cca6. I viewed both: they show the light theme, the tabs and synthetic "Example" suppliers. On the phone the tab row still cuts off at "Approve and expor". The QA note calls it a scroll. A visible scroll cue would still help (non-blocking). |
+| N3, N6 | Carried as recorded | N3 goes to LIMITS.md at slice 7. N6 is accepted. |
+
+### Harness, run by me this session (HEAD e661dbb)
+
+```
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           18/18   18/18     15     15        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    9/9     -         6      0         2 cases GREEN
+E6   Ledger          10/10   -         10     10        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+Case gating (E5): E5.1 GREEN, E5.2 GREEN
+Cases that reached the pipeline: 44 of 46 (not reached: E2.16, E2.18)
+Gate: PASS (0 gating set(s) or case(s) below floor)
+```
+
+- `npm run evals` exit 0. `npm run evals:strict` printed "Gate: PASS (0 gating set(s) or case(s) below floor)", exit 0.
+- history.csv went from 160 to 162 lines: `2026-12-19T09:15:15.800Z,e661dbb,false,...` and `09:15:19.860Z,e661dbb,true,...`.
+- No floor was lowered: `git diff main..HEAD -- evals/floors.json` is empty.
+
+### House rules and privacy (on files changed since the first audit, and wider)
+
+- Em-dashes: a perl scan for U+2014 over all 98 tracked text files plus this file found no hits.
+- The UI number rule: no file under src/ or public/ changed in 5816a44^..HEAD except a comment in tokens.css:1-3. So no new display number can exist.
+- Names: in the changed files, Lakshya is the only person named. Other two-word capitalized hits are synthetic suppliers ("Example Drives", "Example Motores", ...), "Test Reviewer", product names and sentence starts. The changed files hold no email address. The contact is "the sourcing lead" (PROJECT_MEMORY.md:6, 12, 16, 37, 47).
+- PRIVATE_NOTES.md is git-ignored (.gitignore:7). I took its words of 5 or more letters that appear nowhere in the tracked tree (10 terms) and searched every changed file for them: 0 hits. The terms are not printed.
+- `git ls-files --error-unmatch` fails for Lakshya_Jain_Resume_Base_Dec2026.pdf and .claude/launch.json, so both are untracked. `git status --short` shows only those two untracked, plus history.csv and latest.json modified by my harness runs.
+
+### Remaining notes (non-blocking, numbered)
+
+1. Spec line 207 supersedes "section 9 item 5 for colors". The section 11 "Look:" paragraph (line 161, "palette, fonts and component shapes, captured ...") is not named. A reader can still tell which rule wins, because line 207 is later and explicit. Next spec edit (builder, with Lakshya's OK): add "and the section 11 Look paragraph for colors".
+2. The phone tab row has no scroll cue (N5 follow-up, builder, slice 7 polish).
+3. The F3 and E5.6 evidence is self-reported by Lakshya. There is no screenshot of the downloaded files or the print preview. Accepted, as instructed. A slice 7 LIMITS.md line could say so.
+
+### Conditions after this PASS (not gaps; due before PR #7 merges)
+
+- **N1, builder:** commit evals/floors.json with E2 floor and baseline 18, and E5 floor and baseline 9, gating true with gatingCases removed. Update specs/evals-and-harness.md line 39 if needed. The whole set must be seen green on PR #7 CI before merge. Until then a broken CSV writer still passes the gate (3c).
+- **7b, builder:** update the PROJECT_MEMORY.md current state. It still says "slice 5 done". It also needs fixes to the Page/UI row, the deploy line, the "CSP lands at slice 7" line, and next step 1.
+
+Credit: security-reviewer for a thorough delta with grep evidence and a refreshed line table. The builder for a tight LOW-6 regex that also checks order, and for honest wording in slice-6-qa.md (it says who recorded the url). Lakshya for doing the hand pass himself.
