@@ -257,6 +257,7 @@ const SAY = {
   BAD_TIME: 'This browser\'s clock went back. Reload to start a new session.',
   LEDGER_FULL: 'The run record is full. Reload to start a new session.',
   TOO_LARGE: 'That file is too large to check here.',
+  NOTHING_TO_CHECK: 'Paste a run record or choose a file first.',
 };
 export function buildStatus(status) {
   if (!status) return el('div', {});

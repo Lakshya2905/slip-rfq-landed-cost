@@ -38,6 +38,7 @@ async function check() {
   if (file && file.size > MAX_CHECK) return refuse({ name: 'Refusal', code: 'TOO_LARGE' });
   const text = file ? await file.text() : val('ledger-text');
   if (text.length > MAX_CHECK) return refuse({ name: 'Refusal', code: 'TOO_LARGE' });
+  if (text === '') return refuse({ name: 'Refusal', code: 'NOTHING_TO_CHECK' }); // an empty record has no broken link, but it is not a check
   const head = val('ledger-head');
   act(() => session.checkLedger(text, head === '' ? undefined : head));
 }

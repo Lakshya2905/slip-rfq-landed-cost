@@ -13,6 +13,7 @@ code { font-family: var(--mono); font-size: 0.85em; color: var(--accent-text); o
 
 /* Layout: a sticky sidebar for the scenario and the RFQ, the work area on the right. */
 .app { display: grid; gap: 1rem; margin-top: 1rem; }
+.main, .side { min-width: 0; } /* a wide table scrolls inside its card instead of widening the page */
 @media (min-width: 64rem) { .app { grid-template-columns: 16rem minmax(0, 1fr); align-items: start; } .side { position: sticky; top: 1rem; } }
 .card, section.roadmap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 1rem 1.1rem; margin: 0 0 1rem; box-shadow: 0 1px 2px rgba(16, 16, 26, 0.04); }
 .card { overflow-x: auto; }
@@ -100,7 +101,8 @@ table.log { font-size: 0.82rem; }
 table.log td:nth-child(-n+3), table.log td:last-child { white-space: nowrap; }
 table.log code { overflow-wrap: normal; }
 code.event { color: var(--text); background: var(--surface-2); padding: 0.1rem 0.4rem; border-radius: var(--radius-s); }
-.status { border: 1px solid var(--danger); background: var(--danger-soft); border-radius: var(--radius-s); padding: 0.25rem 0.75rem; margin: 0.5rem 0; }
+#status { position: sticky; bottom: 1rem; z-index: 3; } /* a refusal stays in view, however tall the sidebar is */
+.status { border: 1px solid var(--danger); background: var(--danger-soft); box-shadow: 0 4px 12px rgba(16, 16, 26, 0.12); border-radius: var(--radius-s); padding: 0.25rem 0.75rem; margin: 0.5rem 0; }
 .error { border: 1px solid var(--danger); }
 .cell-label { display: none; }
 @media (max-width: 600px) {
