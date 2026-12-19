@@ -136,3 +136,4 @@ code.event { color: var(--text); background: var(--surface-2); padding: 0.1rem 0
   .card { border: 0; box-shadow: none; }
   body { background: #fff; color: #000; }
 }
+.tag { display: inline-block; margin-left: 0.35rem; color: var(--muted); font-size: 0.75rem; font-weight: 600; }

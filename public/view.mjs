@@ -12,6 +12,8 @@ const opt = (data, path) => (at(data, path) == null ? t('blank') : v(data, path)
 const dis = (off) => (off ? { disabled: '' } : {});
 // Every item of an engine list at path, comma separated, each node naming its own path.
 const each = (data, path) => (at(data, path) ?? []).map((x, j) => [j ? t(', ') : null, v(data, `${path}.${j}`)]);
+// A quote typed into the form is marked wherever it is named next to seed data (security review, slice seven).
+const userTag = (data, id) => (data.addedIds ?? []).includes(id) && el('small', { class: 'tag' }, t(' user entered, not synthetic'));
 const supplier = (data, id) => v(data, `input.quotes.${data.input.quotes.findIndex((x) => x.id === id)}.supplier`);
 
 const fact = (label, ...kids) => el('li', {}, el('small', {}, t(label)), el('div', {}, kids));
@@ -73,7 +75,7 @@ function comparison(data) {
       // On a phone each row becomes a card; the static label in every cell names its column (reliability review, card layout item).
       el('tbody', {}, data.output.ranked.map((r, i) => el('tr', { 'data-quote': r.id, ...(r.landedRank === top ? { class: 'best' } : {}) }, [
         ['landedRank', v(data, `output.ranked.${i}.landedRank`, 'int')],
-        [null, v(data, `input.quotes.${q(r.id)}.supplier`)],
+        [null, [v(data, `input.quotes.${q(r.id)}.supplier`), userTag(data, r.id)]],
         ['unit', v(data, `output.ranked.${i}.unitLanded`, 'unit')],
         ['total', v(data, `output.results.${r.id}.totalLanded`, 'cents')],
         ['sticker', v(data, `output.ranked.${i}.unitSticker`, 'unit')],
@@ -98,7 +100,7 @@ function costGrid(data) {
     el('h2', {}, t('Cost build-up by supplier')),
     el('table', { class: 'grid' },
       el('caption', {}, t('Each cost line for each ranked quote, in landed rank order. Totals and per-unit costs are on the Compare tab.')),
-      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('Cost line')), r.map((x) => el('th', { scope: 'col' }, supplier(data, x.id))))),
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('Cost line')), r.map((x) => el('th', { scope: 'col' }, supplier(data, x.id), userTag(data, x.id))))),
       el('tbody', {}, names('lines').map((n) => row('lines', n))),
       el('tbody', { class: 'memo' }, names('memo').map((n) => row('memo', n, 'memo, not in the total')))));
 }
@@ -124,7 +126,7 @@ function quoteDetail(data, id) {
     el('td', {}, inputs(data, `${base}.inputs`)),
     el('td', {}, at(data, `${base}.note`) && v(data, `${base}.note`)));
   return el('section', { class: 'card quote', 'data-quote': id },
-    el('h3', { 'data-field': 'heading' }, v(data, `input.quotes.${data.input.quotes.findIndex((x) => x.id === id)}.supplier`)),
+    el('h3', { 'data-field': 'heading' }, v(data, `input.quotes.${data.input.quotes.findIndex((x) => x.id === id)}.supplier`)), userTag(data, id),
     flags(data, id),
     el('details', {}, el('summary', {}, t('Formulas, inputs and where each input came from')),
       el('table', {},
@@ -243,7 +245,7 @@ function addPane(data) {
         : el('p', { class: 'muted' }, t('None yet. Up to eight at a time.'))),
     el('section', { class: 'card' },
       el('h2', {}, t('Add a quote')),
-      el('p', { class: 'muted' }, t('A blank box stays blank: the quote is listed as NEEDS INPUT, never guessed. Added quotes are labeled USER ENTERED in the CSV, are written to the audit log, and are gone after a reload.')),
+      el('p', { class: 'muted' }, t('Use made-up values only: this is a demo page. A blank box stays blank: the quote is listed as NEEDS INPUT, never guessed. Added quotes are labeled USER ENTERED in the CSV, are written to the audit log (only an id and a hash, but the downloaded run record keeps any approval note as typed), and are gone after a reload.')),
       FORM_LAYOUT.map(([group, fields]) => el('fieldset', { class: 'form-group' }, el('legend', {}, t(group)), el('div', { class: 'fields' }, fields.map((f) => formField(data, f, off))))),
       el('button', { type: 'button', class: 'primary', 'data-action': 'add-quote', ...dis(off) }, t('Add this quote'))));
 }
