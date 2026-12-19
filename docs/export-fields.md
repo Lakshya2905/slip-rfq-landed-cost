@@ -1,4 +1,4 @@
-# Export fields (slice 6)
+# Export fields (slice 6, columns changed in slice 7)
 
 Synthetic data only. Concept prototype. Duty and fee rates are illustrative; verify with your customs broker.
 
@@ -39,11 +39,12 @@ Synthetic data only. Concept prototype. Duty and fee rates are illustrative; ver
 | rfq_flags | text | flags on the whole RFQ, same on every row (Lakshya L2a) | computed |
 | decision_date | text | the decision date the run used | user assumption |
 | approved_by | text | the reviewer name as typed | as typed |
-| reason_code | text | one of the 7 reason codes | as chosen |
+| reason_codes | text | 1 to 7 of the 7 reason codes, in the fixed list order, joined with a semicolon and a space | as ticked |
+| approval_note | text | the reviewer's optional note, one line, at most 200 characters (required when OTHER is ticked); empty when none | as typed |
 | override | text | YES when the award is not landed rank 1 | the approval |
 | approved_at | text | the approval time | time reported by the browser |
 | ledger_head | text | hash of the APPROVAL event (the head after the export cannot be inside the file it hashes) | the ledger |
-| data_label | text | always SYNTHETIC | constant |
+| data_label | text | SYNTHETIC for the seed quotes; USER ENTERED for a quote typed into the Add a quote form (ids U1, U2, ...) | from the quote id |
 
 ## What the checks prove
 - The engine reads its own CSV back with a small parser before releasing it, and refuses (EXPORT_MISMATCH, nothing logged) if any cell differs. This proves the file parses back to the cells the engine meant to write.

@@ -102,7 +102,7 @@ const FORM_D = { ...FORM_A, supplier: 'Typed Copy of D', currency: 'USD', incote
   depositPct: '0', daysPaidEarly: '0', validUntil: '2027-03-31' };
 // A refusal from the form names the field and a rule, and never repeats the typed text.
 const badForm = (e, fields, opts, field, code = 'BAD_FORM') => assert.throws(() => e.parseQuoteForm(fields, opts), (err) => err.name === 'Refusal' && err.code === code
-  && (field === undefined || err.field === field) && typeof err.rule === 'string' && !Object.values(fields).some((v) => typeof v === 'string' && v.length > 2 && err.message.includes(v)), `${field}: expected ${code}`);
+  && (field === undefined || err.field === field) && typeof err.rule === 'string' && !Object.values(fields ?? {}).some((v) => typeof v === 'string' && v.length > 2 && err.message.includes(v)), `${field}: expected ${code}`);
 // Expected numbers keyed by quote and field, from sources that are not the engine: E1_KEY for the seed, exact.mjs for the scenarios.
 function expectedKeys(scId, input) {
   const m = new Map(); const L = SCEN[scId].ranked;
@@ -1047,7 +1047,7 @@ export const cases = [
       const NOTE = '=Ask for "best" price';
       S.approve({ ...DECISION, reasonCodes: ['LEAD_TIME', 'SUPPLIER_RELIABILITY', 'LOWEST_LANDED'], note: NOTE }, AT2);
       const x = S.exportCsv(AT2, 'csv'); const g = pipelineGolden(s, S.state().output, AT);
-      const head = csvSha(`{"at":"2026-12-21T09:05:00Z","payload":{"acknowledgedFlags":[],"awardQuoteId":"B","note":"=Ask for \"best\" price","outputHash":"${g.outputHash}","reasonCodes":["LOWEST_LANDED","SUPPLIER_RELIABILITY","LEAD_TIME"],"reviewer":"Test Reviewer"},"prev":"${g.head}","seq":5,"type":"APPROVAL","v":1}`);
+      const head = csvSha(`{"at":"2026-12-21T09:05:00Z","payload":{"acknowledgedFlags":[],"awardQuoteId":"B","note":"=Ask for \\"best\\" price","outputHash":"${g.outputHash}","reasonCodes":["LOWEST_LANDED","SUPPLIER_RELIABILITY","LEAD_TIME"],"reviewer":"Test Reviewer"},"prev":"${g.head}","seq":5,"type":"APPROVAL","v":1}`);
       const want = GOLDEN_SEED_CSV.replaceAll('"Test Reviewer","LOWEST_LANDED","",', `"Test Reviewer","LOWEST_LANDED; SUPPLIER_RELIABILITY; LEAD_TIME","'=Ask for ""best"" price",`).replaceAll('<HEAD>', head);
       assert.equal(x.text, want, 'CSV differs from the hand-typed golden');
       const rows = csvCells(x.text, { approval_note: Object.fromEntries(['A', 'B', 'C', 'D'].map((id) => [id, NOTE])) });

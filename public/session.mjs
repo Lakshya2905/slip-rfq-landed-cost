@@ -8,11 +8,15 @@ const slot = (input, e) => {
   const keys = e.field.split('.'); const last = keys.pop();
   return [keys.reduce((x, k) => x[k], root), last];
 };
+const MAX_ADDED = 8; // Lakshya L2a
 const same = (a, b) => a.scope === b.scope && a.target === b.target && a.field === b.field;
 
-export function createSession(engine, base, scenarios = SCENARIOS) {
+// options.ledger is for the harness only (E5.10 fills a ledger to test LEDGER_FULL); the page always starts a fresh one.
+export function createSession(engine, base, scenarios = SCENARIOS, options = {}) {
   const input = structuredClone(base);
-  const ledger = engine.createLedger();
+  const ledger = options.ledger ?? engine.createLedger();
+  const seedIds = base.quotes.map((q) => q.id);
+  let added = 0; // quotes added so far; ids U1, U2, ... are never reused (spec section 11, Lakshya L2a)
   let scenario = null, applied = [], run = null, approved = null, lastExport = null, summaryExport = null, check = null, clockError = false, currentEdits = [];
   const refuse = (code, msg) => { throw new engine.Refusal(code, msg); };
   // A clock that goes back is never adjusted: the session stops before any append (reliability slice-6 item 4.3).
@@ -32,7 +36,19 @@ export function createSession(engine, base, scenarios = SCENARIOS) {
     scenario, scenarios, input: structuredClone(input), at: run?.at, ledger, entries: ledger.entries(), head: ledger.head(),
     output: run?.output, error: run?.error, summary: run?.summary, approved, lastExport, summaryExport, check, clockError,
     currentEdits: currentEdits.slice(), reasonCodes: engine.REASON_CODES,
+    addedIds: input.quotes.filter((q) => !seedIds.includes(q.id)).map((q) => q.id),
+    lists: { currency: engine.CURRENCIES, incoterm: engine.INCOTERMS, mode: engine.QUOTE_MODES },
   });
+  const rerun = (at) => {
+    approved = null; lastExport = null; summaryExport = null;
+    try {
+      const r = engine.runPipeline(input.rfq, input.quotes, input.assumptions, { ledger, at });
+      run = r.halted ? { at, error: { code: r.reasonCode, stage: r.stage } } : { at, output: r.output, summary: engine.summarizeRun(r.output) };
+    } catch (err) { run = { at, error: { code: err?.code, stage: null } }; }
+  };
+  const room = (n) => { if (ledger.entries().length + n > engine.LEDGER_MAX) refuse('LEDGER_FULL', 'the run record is full'); };
+  const hashOf = (q) => engine.sha256Hex(engine.canonicalJson(q));
+  const RUN_EVENTS = 5; // four stage checkpoints and the run
   return Object.freeze({
     select(id, at) {
       guard(at);
@@ -53,6 +69,34 @@ export function createSession(engine, base, scenarios = SCENARIOS) {
       if (!run?.output) refuse('NOT_A_COMPARISON', 'there is no finished run to approve');
       approved = engine.approve(run.output, decision, { ledger, at, inputs: input });
       lastExport = null; summaryExport = null;
+      return state();
+    },
+    // Add a typed quote (spec section 11, slice 7): every check runs before the first append, so a refusal writes nothing.
+    addQuote(fields, at) {
+      guard(at);
+      if (input.quotes.length - seedIds.length >= MAX_ADDED) refuse('ADD_LIMIT', 'at most eight added quotes at once');
+      const { quote, fx } = engine.parseQuoteForm(fields, { fx: input.assumptions.fx });
+      const q = { id: `U${added + 1}`, ...structuredClone(quote) };
+      room((fx ? 1 : 0) + 1 + RUN_EVENTS);
+      if (fx) {
+        ledger.append('INPUT_EDITED', { scope: 'assumption', target: null, field: `fx.${fx.code}`, old: null, new: fx.rate }, at);
+        input.assumptions.fx[fx.code] = fx.rate;
+      }
+      ledger.append('QUOTE_ADDED', { quoteId: q.id, quoteHash: hashOf(q) }, at);
+      input.quotes.push(q); added += 1;
+      rerun(at);
+      return state();
+    },
+    // Remove an added quote. Seed quotes stay; an FX rate the quote brought in stays too (it is an assumption, logged once).
+    removeQuote(id, at) {
+      guard(at);
+      if (seedIds.includes(id)) refuse('NOT_REMOVABLE', 'the seed quotes cannot be removed');
+      const i = input.quotes.findIndex((q) => q.id === id);
+      if (i < 0) refuse('UNKNOWN_QUOTE', 'no such added quote');
+      room(1 + RUN_EVENTS);
+      ledger.append('QUOTE_REMOVED', { quoteId: id, quoteHash: hashOf(input.quotes[i]) }, at);
+      input.quotes.splice(i, 1);
+      rerun(at);
       return state();
     },
     exportCsv(at, format) {
