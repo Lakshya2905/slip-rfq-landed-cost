@@ -48,5 +48,12 @@
     "baseline": 8,
     "gating": true,
     "slice": 4
+  },
+  "E8": {
+    "name": "Limits",
+    "floor": 4,
+    "baseline": 0,
+    "gating": false,
+    "slice": 8
   }
 }
