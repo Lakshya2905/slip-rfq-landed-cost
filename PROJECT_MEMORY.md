@@ -92,7 +92,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Resume PDF in the repo root (Lakshya, "Don't add resume"): never committed, .gitignore not changed. Accepted exception to security slice-1 HIGH-1. Commits stage files by name and the staged list is checked for any .pdf before each commit.
 - 2026-12-18: An internal product term from the call and two call quotes reached the first public commit. History rewritten (Lakshya, "Yes, rewrite"): main moved from e1c890b to 9d2c838 the same day. The old commit is unreferenced but stays fetchable by its SHA on GitHub until GitHub purges it; only GitHub Support can force that.
 
-## Current state (2026-12-20, slice 8 done: security PASS, activity-auditor PASS on re-audit 1; PR open; production checks and the stranger check on production after merge)
+## Current state (2026-12-20, slice 8 merged as 9fbefa2 and live; production checks pass; stranger check on production 52 s in Chrome)
 | Piece | Built | Green |
 | --- | --- | --- |
 | PROJECT_MEMORY.md | yes | n/a |
