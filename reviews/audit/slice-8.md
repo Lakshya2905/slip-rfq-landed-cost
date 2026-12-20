@@ -276,3 +276,110 @@ Credit by name:
 | F2 break-even not on the roadmap | docs/ROADMAP.md rows added for E5.12 (red on purpose) and break-even (the question for the sourcing lead). Commit 5601b85. |
 | F3 no reliability builder response | Added for L1, L2, R1 to R16, mutations and F1, with the R5 numbers. Commit 5601b85. |
 | F4 footer link | Lakshya: "Add the link", then "Same-site copy" after a direct GitHub link failed frozen E5.2 (no external URL). Footer links to ./limits.txt, a byte copy staged by scripts/stage-public.mjs; new E8.5 seen red (no copy, wrong href) then green; browser check: the link opens /limits.txt as text/plain with no console error. |
+
+## Re-audit 1 (HEAD f7a059c)
+
+Auditor: activity-auditor (model: Opus 5.5, claude-opus-5-5), 2026-12-20. Scope: 5601b85 (F1 to F3) and f7a059c (F4) on branch slice-8. In the repo I changed only this file; my three harness runs added lines 233 to 235 to evals/results/history.csv and rewrote evals/results/latest.json, as every run does. Every mutation ran in a scratch copy made by `git archive HEAD` under /private/tmp/claude-501/s/023414247870/scratchpad/re8a. I did not open PRIVATE_NOTES.md or DRAFTS_PRIVATE.md (the sweep script reads PRIVATE_NOTES.md itself and prints only a count).
+
+### Verdict: PASS
+
+One-line reason: F1 to F4 are each done and proven by my own runs (every spec and evals Source lands on its sentence, the roadmap names E5.12 and break-even, the reliability builder response exists, and the footer link is recorded in Lakshya's words, staged byte for byte and caught by E8.5 and the stale check when broken). Three stale sentences in review files are left over; they are merge conditions M1 to M3 below, owner builder.
+
+### F1: Source pointers (my run)
+
+I printed every `specs/...:N` and `evals/...:N` Source in docs/LIMITS.md with `sed -n` (27 distinct pointers, 39 uses). Each one now lands on the sentence it describes. Examples: LIM-MPF-VALUES at spec :95 is "MPF defaults: FY2027 values (rate 0.3464%, min 34.58 USD, max 670.86 USD)"; LIM-MPF-INFORMAL at :114 is "MPF informal-entry case is not modeled in v1"; LIM-CARRY-BASE and LIM-PAY-OVERLAP at :115 are the G + F + D sentence and "the deposit and transit periods overlap"; LIM-LEDGER-TRUNCATION at :170 is the "Known limits for LIMITS.md (slice 8)" line; LIM-NO-RESUME at :177 contains "No resume."; LIM-PIPELINE-DIVERGENCE at :178-179 is "Known divergence (E7.8)"; LIM-CSV-NO-BOM at :191 contains "UTF-8, no BOM"; LIM-SINGLE-RATER, LIM-COST-ELEMENTS-ASKED and LIM-RATES-ILLUSTRATIVE at evals spec :55, :54 and :53 are the single rater, cost elements and real-rates sentences; LIM-SELF-REPORTED at CASES.md:193 is E5.6 "It is self-reported". The new spec line in f7a059c is at 221, below every cited line, so it shifted nothing. Credit: the builder re-read each target instead of shifting blindly.
+
+Not done from F1: the LOW-3 builder response in reviews/security/slice-8.md:69 still says "The builder checked the cited spec lines by hand this session". The first audit showed 22 of those pointers were wrong at the time. Neither commit touches that file (`git log main..HEAD -- reviews/security/slice-8.md` lists only 523f6b6). See M1.
+
+### F2: roadmap
+
+docs/ROADMAP.md:12 names E5.12 (check before add, red on purpose) and :13 names break-even ("the FX or duty rate at which the landed ranking flips", "slice 8 answer Q3"). LIMITS.md:129 ("It is listed on the roadmap") is now true.
+
+### F3: reliability builder response
+
+reviews/reliability/slice-8.md ends with a builder response table of 20 rows: L1, L2, R1 to R16 each with evidence, the LIMITS mutations, and audit F1. R5 carries 216 calls, 24 THROW lines named as E7 refusals, cmp identical, and the SHA-256 prefix 0e7c7014af6cdf247fdc. R13 carries both full pin SHAs. Slack mark: R16 says "No footer link built ... waiting on Lakshya", which f7a059c made stale. The substance holds: the link text is "Known limits", E5.1's count of "slip" in page text is still 2 (`grep -o -i slip public/index.html | wc -l` gives 2) and E5 is 11/12 with only E5.12 failing. See M2.
+
+### F4: footer link (my checks)
+
+- Lakshya's words are recorded verbatim, "Add the link", then "Same-site copy": spec section 11 at specs/landed-cost-comparator-v1.md:221, the PROJECT_MEMORY.md decisions log (2026-12-20 line), CASES.md E8.5 and the f7a059c message. They match the two user messages passed to this audit as context. Slack mark: F4 also asked for the words in the checkpoint answers; reviews/checkpoints/slice-8.md is unchanged since 44c6f4c. See M3.
+- public/index.html footer: `<p><a href="./limits.txt">Known limits</a></p>`, the only link in the footer and the only new markup; no digits added.
+- `cmp public/limits.txt docs/LIMITS.md`: identical. scripts/stage-public.mjs adds `'public/limits.txt': readFileSync(... 'docs/LIMITS.md' ...)` to `want`, so the harness stale check (evals/run.mjs:21) covers it.
+- scripts/serve.mjs maps .txt to `text/plain; charset=utf-8`. I served the scratch copy: `curl -D - http://localhost:5173/limits.txt` gave `HTTP/1.1 200 OK`, `content-type: text/plain; charset=utf-8`, `X-Content-Type-Options: nosniff`, and a body equal to docs/LIMITS.md. I did not run a browser (the builder reports one).
+- E8.5 exists in evals/cases.mjs (last case) and in evals/CASES.md:228 (placed above E8.4, cosmetic).
+- E5.2 unchanged: I pulled the E5.2 block (from `id: 'E5.2'` up to `id: 'E5.3'`) out of `git show main:evals/cases.mjs` and `git show HEAD:evals/cases.mjs`. Both are 55 lines, and `diff` is empty. `git diff main...HEAD -- evals/CASES.md` has no E5.2 line.
+- LIMITS numbers block now says `E8 floor: 4` and `E8 cases: 5`, read from floors.json and the case list by E8.3.
+
+Mutations (scratch copy, each restored before the next):
+
+| Mutation | Result | Exit |
+| --- | --- | --- |
+| M-a: edit one word in docs/LIMITS.md, no restage | Harness check FAIL "stale: public/limits.txt"; E8 4/5 with E8.5 "public/limits.txt differs from docs/LIMITS.md"; Gate FAIL | 1 (strict) |
+| M-b: href to ./LIMITS.md | E8.5 fails (deepEqual on the footer links); E8 4/5 at floor 4; Gate PASS, normal and strict | 0 |
+| M-c: href to a GitHub URL | E5.2 fails "index.html names an external URL" (E5 10/12 RED) and E8.5 fails; Gate FAIL | 1 |
+| M-d: delete public/limits.txt | Harness check FAIL "stale: public/limits.txt"; Gate FAIL | 1 |
+| clean | E8 5/5, Gate PASS | 0 |
+
+E8.5 or the gate catches every mutation. M-b passes the gate today only because E8's floor is 4 and E8 is not gating. That is the known MEDIUM-1 window, and it is why C2 below must set the E8 floor to 5, not 4. Credit: history.csv lines at 05:19:06Z (E8 3/5) and 05:19:17Z (E5 10/12, the GitHub URL failing E5.2) match the builder's account of seeing E8.5 red and the direct link failing frozen E5.2.
+
+### Harness (this session)
+
+`npm run evals`, exit 0, history.csv line 233 `2026-12-20T07:37:12.880Z,f7a059c,false,...,8/8,5/5`:
+
+```
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           24/24   24/24     20     20        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    11/12   -         11     11        yes     GREEN
+E6   Ledger          11/11   -         11     11        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+E8   Limits          5/5     -         4      0         no      GREEN
+
+Failing cases (1):
+  x E5.12 Check before add: the form shows the engine sticker per unit before the quote is added (red until built) not built: session previewQuote (next red metric)
+
+Gate: PASS (0 gating set(s) or case(s) below floor)
+```
+
+`npm run evals:strict`, exit 0 (checked with `echo $?` on a separate run, line 235), history.csv line 234 `2026-12-20T07:37:20.401Z,f7a059c,true,...`: the same table with E8 `5/5 - 4 0 yes GREEN`, the same single failing case E5.12, and Gate PASS. All eight harness checks were ok in both runs. No floor was lowered: `git diff main...HEAD -- evals/floors.json` only adds the E8 entry (floor 4, baseline 0, gating false).
+
+### House rules and privacy
+
+- Em-dash: a Python byte scan of all 134 tracked files plus the untracked .claude/launch.json found 0 hits.
+- No src/ui directory; the only display markup change is the footer link text, with no digits.
+- `grep -rn -E "https?://" public/` gives no hits, so no external URL exists anywhere in public/ (page files and limits.txt).
+- Privacy sweep (scratchpad sweep.py over the 24 files in `git diff --name-only main...HEAD`): "hits: 0". There is no e-mail address in the changed files except the noreply attribution.
+- `git check-ignore -v DRAFTS_PRIVATE.md` gives .gitignore:8, and `git ls-files DRAFTS_PRIVATE.md PRIVATE_NOTES.md` is empty, so both files are untracked.
+
+### Spec drift
+
+F4 is recorded in spec section 11 (:221), so it is not drift. E8.5 is a new case in the E8 set, and the case traces to Lakshya's two picks. specs/evals-and-harness.md still says E8 has 4 cases (:18) and "4 of 4 after the slice 8 audit" (:43). Section 11 records "E8 has five cases; its floor becomes 5 at close", so these tables are a recorded pending edit (C2), not a hidden deviation.
+
+### Before merge (builder)
+
+- M1: correct the LOW-3 builder response at reviews/security/slice-8.md:69. It should say the pointers were one off and were fixed in 5601b85 (audit F1).
+- M2: update the R16 row in reviews/reliability/slice-8.md: the link was built in f7a059c, its text is "Known limits", and E5.1's "slip" count is still 2.
+- M3: add Lakshya's F4 words ("Add the link", then "Same-site copy") to the answers in reviews/checkpoints/slice-8.md.
+- C1: E2 floor and baseline 24 in evals/floors.json.
+- C2: E8 floor and baseline 5 with `gating: true` in evals/floors.json. Not 4: at floor 4 a broken href (M-b) still passes.
+- C1 and C2 tables: specs/evals-and-harness.md lines 12, 18, 37 and 43 (case and floor tables) to match: E2 24, E8 5 cases with floor 5 and gating. This is a specs/ edit, already approved in section 11 lines 217 and 221.
+- LIMITS numbers block: `E2 floor: 24` and `E8 floor: 5`, then run `node scripts/stage-public.mjs` so public/limits.txt matches. E8.3 and the stale check will fail until both are done, which is the intended mechanism.
+- PROJECT_MEMORY.md: Current state (still dated 2026-12-19, slice 7, line 94) updated for slice 8, and a decisions log line for the slice 8 security PASS and this audit PASS (N4).
+- Then `npm run evals:strict` is green with exit 0 and its table is pasted.
+
+### Post-merge (builder, then Lakshya)
+
+- C3: `curl -s <prod>/version.json` equals the first 7 characters of `git rev-parse main`. `curl -sI <prod>/` shows the five vercel.json headers. `curl -sI <prod>/limits.txt` gives 200 with a text/plain content type, and its body equals docs/LIMITS.md. Paste all three here.
+- C4: Lakshya's stranger check in a private window on production, including one click on Known limits. The builder records only his seconds, date and browser.
+
+### Credit
+
+- Builder: F1 done properly (each target re-read, not shifted blindly). F4 found and reported that a GitHub link would break frozen E5.2, instead of loosening E5.2. The same-site copy reuses the existing staging and stale check with one line, and E8.5 pins both the href and the bytes.
+- Lakshya: a two-word pick that kept every frozen case intact.
+
+### What I did not check
+
+- A real browser click on the link (I used curl on the local server), and production.
+- The meaning of review-file pointers (reviews/...:N) beyond the first audit's spot checks; F1 covered only specs/ and evals/.
+- The contents of PRIVATE_NOTES.md and DRAFTS_PRIVATE.md.

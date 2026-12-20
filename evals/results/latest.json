@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-20T07:35:47.785Z",
-  "commit": "5601b85",
+  "date": "2026-12-20T07:41:36.108Z",
+  "commit": "f7a059c",
   "strict": true,
   "summary": {
     "E1": {
@@ -13,7 +13,7 @@
     "E2": {
       "passed": 24,
       "total": 24,
-      "floor": 20,
+      "floor": 24,
       "direct": 24,
       "pipeline": 24
     },
@@ -55,7 +55,7 @@
     "E8": {
       "passed": 5,
       "total": 5,
-      "floor": 4,
+      "floor": 5,
       "direct": 5,
       "pipeline": null
     }

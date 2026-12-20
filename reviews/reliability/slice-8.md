@@ -460,6 +460,6 @@ The builder can fix alone: R1 to R16, E2.21 to E2.24 and E8.1 to E8.4 committed 
 | R13 | Pins looked up with git ls-remote this session (v4 and v4.4.0 the same commit, lightweight tags): checkout 11d5960a326750d5838078e36cf38b85af677262, setup-node 49933ea5288caeca8642d1e84afbd3f7d6820020. CI for a90acc9 shows both downloaded by SHA; both jobs green. The optional uses-line self-check was not added. | gate.yml; CI log |
 | R14 | Production check compares 7 characters; done after merge and pasted into reviews/audit/slice-8.md. | pending merge |
 | R15 | specs/evals-and-harness.md case and floor tables corrected, with E8 rows. | 44c6f4c |
-| R16 | No footer link built, so no "Slip" text added (see audit F4, waiting on Lakshya). | n/a |
+| R16 | Footer link built after Lakshya's "Add the link" and "Same-site copy": text Known limits, href ./limits.txt; no "Slip" text added (E5.1 count still 2). | f7a059c; E8.5 |
 | Mutations on LIMITS.md | em-dash fails only E8.1; deleted tag only E8.2; block floor 19 and a prose "floor 20" only E8.3; removed Not tested heading only E8.4. | this session |
 | Audit F1 | All spec, evals-spec and CASES.md source lines were one off after this branch's own edits; shifted and each cited line printed and read. | docs/LIMITS.md |

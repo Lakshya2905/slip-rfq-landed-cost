@@ -112,3 +112,4 @@ Date: 2026-12-19. Lakshya, verbatim: "1a 2try to fix max 3b 4a 5a".
 - Q5 plan: (a).
 - Reversible defaults: no changes.
 - Ideas 1 to 3: none chosen.
+- Footer link (audit F4, 2026-12-20), verbatim: "Add the link", then "Same-site copy": the footer links to ./limits.txt, a staged copy of docs/LIMITS.md.

@@ -4,7 +4,7 @@ Concept prototype by Lakshya Jain. Synthetic data. Not built by or for Slip Robo
 
 Lakshya designs the logic and uses Claude Code to build it.
 
-This file is checked by the eval harness on every push (set E8): deleting a limit, letting a number drift or leaving a listed limit out makes the check fail. Set E8 blocks the build and the deploy once it gates, which starts when the slice 8 audit passes. The source code and the full review trail are in this repository, under src/, evals/ and reviews/.
+This file is checked by the eval harness on every push (set E8): deleting a limit, letting a number drift or leaving a listed limit out makes the check fail. Set E8 gates, so that failure blocks the build and the deploy. The source code and the full review trail are in this repository, under src/, evals/ and reviews/.
 
 ## Numbers checked by CI
 
@@ -13,7 +13,7 @@ Every number this file relies on is in the block below. The harness reads each o
 ```numbers
 E1 floor: 15
 E1 cases: 15
-E2 floor: 20
+E2 floor: 24
 E2 cases: 24
 E3 floor: 8
 E3 cases: 8
@@ -25,7 +25,7 @@ E6 floor: 11
 E6 cases: 11
 E7 floor: 8
 E7 cases: 8
-E8 floor: 4
+E8 floor: 5
 E8 cases: 5
 seed quotes: 4
 csv columns: 33

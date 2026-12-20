@@ -9,8 +9,8 @@
   },
   "E2": {
     "name": "Traps",
-    "floor": 20,
-    "baseline": 20,
+    "floor": 24,
+    "baseline": 24,
     "gating": true,
     "slice": 2
   },
@@ -51,9 +51,9 @@
   },
   "E8": {
     "name": "Limits",
-    "floor": 4,
-    "baseline": 0,
-    "gating": false,
+    "floor": 5,
+    "baseline": 5,
+    "gating": true,
     "slice": 8
   }
 }
