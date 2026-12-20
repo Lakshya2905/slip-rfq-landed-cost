@@ -438,3 +438,28 @@ L2. How E5.12 stays red.
 - (c) New harness code: a "red on purpose" list that fails the gate if a listed case passes.
 
 The builder can fix alone: R1 to R16, E2.21 to E2.24 and E8.1 to E8.4 committed red first, the fingerprint proof, the pins and the production checks.
+
+## Builder response (2026-12-20)
+
+| Item | What was done | Evidence |
+| --- | --- | --- |
+| L1 | Lakshya "L1a": E8.1 checks generic patterns only; manual pre-commit private-term sweep kept. | spec section 11 slice 8 rules; evals/cases.mjs E8.1 |
+| L2 | Lakshya "L2a": E5.12 is the twelfth E5 case at floor 11. | evals/floors.json; harness E5 11/12 |
+| R1 | P1 fixed as designed (index reads with Array.from, no spread). | a90acc9; mutation "every on the array" fails only E2.21 |
+| R2 | P2 fixed: quoteNeeds runs on the original, then on the structuredClone that is priced. | a90acc9; mutation "second pass on the original" fails only E2.22 |
+| R3 | P3 fixed: code-unit tie order at the rank sort; no localeCompare call left. | a90acc9; mutation fails only E2.23 |
+| R4 | P4 fixed: typeof check before the FREIGHT_NEEDED lookup; labels read only if strings. | a90acc9; two mutations each fail only E2.24 |
+| R5 | fp.mjs (scratchpad, not committed) run before and after: 216 calls each, 24 THROW lines (all named E7 refusals, no crash), files identical (cmp), SHA-256 of both 0e7c7014af6cdf247fdc... (same value), "0 differences". The audit reran it against main and HEAD with the same result. | reviews/audit/slice-8.md |
+| R6 | public/engine/index.js restaged after the fixes; the harness copy check is ok. | harness check line |
+| R7 | E2.21 to E2.24 committed and seen red first (44c6f4c, reviews/audit/slice-8-evals-red.txt). E2 floor rises to 24 in the close commit. | red file |
+| R8 | E8.1 to E8.4 as designed; floor 4, baseline 0, gating false until the audit PASS. | evals/cases.mjs; floors.json |
+| R9 | One numbers block; prose digit-free. One deviation from the plan: the repo URL was removed from the prose instead of adding a URL exception to E8.3 (the URL holds digits). | docs/LIMITS.md |
+| R10 | LIMIT_TAGS (44 tags, section 4 list exactly) in evals/cases.mjs. | E8.2 |
+| R11 | E5.12 exactly as designed; red by the missing function, no previewQuote anywhere in src/ or public/. | harness failing line |
+| R12 | CASES.md E5.12 text says the commit that makes it pass raises the E5 floor to 12. | evals/CASES.md |
+| R13 | Pins looked up with git ls-remote this session (v4 and v4.4.0 the same commit, lightweight tags): checkout 11d5960a326750d5838078e36cf38b85af677262, setup-node 49933ea5288caeca8642d1e84afbd3f7d6820020. CI for a90acc9 shows both downloaded by SHA; both jobs green. The optional uses-line self-check was not added. | gate.yml; CI log |
+| R14 | Production check compares 7 characters; done after merge and pasted into reviews/audit/slice-8.md. | pending merge |
+| R15 | specs/evals-and-harness.md case and floor tables corrected, with E8 rows. | 44c6f4c |
+| R16 | No footer link built, so no "Slip" text added (see audit F4, waiting on Lakshya). | n/a |
+| Mutations on LIMITS.md | em-dash fails only E8.1; deleted tag only E8.2; block floor 19 and a prose "floor 20" only E8.3; removed Not tested heading only E8.4. | this session |
+| Audit F1 | All spec, evals-spec and CASES.md source lines were one off after this branch's own edits; shifted and each cited line printed and read. | docs/LIMITS.md |
