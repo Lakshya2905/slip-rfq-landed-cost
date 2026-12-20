@@ -327,3 +327,78 @@ Credit by name:
 - The security-reviewer's delta review traced every redraw path and backed it with a ledger line-count probe.
 
 What I did not check: real-browser clicking (I read app.js and opened two screenshots; I did not open add-phone-390.jpg), Lakshya's chat answer for F2, production headers.
+
+## Re-audit 2 (HEAD d86dac1)
+
+Auditor: activity-auditor, model Opus 5.5 (claude-opus-5-5), 2026-12-19. Branch slice-7, HEAD d86dac1, range 70a00a3..d86dac1 (4433990, aa549eb, d86dac1). PRIVATE_NOTES.md was not opened. I edited only this file. My two harness runs rewrote evals/results/history.csv and evals/results/latest.json (two new d86dac1 lines); I left them modified and did not restore them. Scratch scripts live in /private/tmp/claude-501/s/023414247870/scratchpad (u1.mjs, u1s.mjs), outside the repo.
+
+### Verdict: PASS
+
+One-line reason: F5 is closed by Lakshya's recorded delegation plus a builder hand pass whose CSV gap I closed by mechanism (the bytes the Download button hands the browser are the dry-run text, same hash, and the download code is unchanged since Lakshya hand-checked it in slice 6); N7, N8 and N10 are done; the harness is green on both runs. Merge still waits on C1 (builder) and C2 (Lakshya), as before.
+
+### Harness, run by me this session
+
+`npm run evals`: exit 0, 6.4 s wall (budget 10 s). `npm run evals:strict`: exit 0. The two tables are identical:
+
+```
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           20/20   20/20     18     18        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    11/11   -         9      9         yes     GREEN
+E6   Ledger          11/11   -         10     10        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+Cases that reached the pipeline: 45 of 48 (not reached: E2.16, E2.18, E2.20)
+Gate: PASS (0 gating set(s) or case(s) below floor)
+```
+
+All harness checks print ok, including "public/engine/index.js and public/seed.js equal src/engine" (so the N10 edit landed in both engine copies). history.csv got `2026-12-20T04:29:08.758Z,d86dac1,false,...` and `2026-12-20T04:29:18.285Z,d86dac1,true,...` (UTC; local date is still 2026-12-19).
+
+Frozen checks: `git diff 70a00a3..d86dac1 --stat -- evals/ specs/` is empty. Nothing in evals/ (cases, floors.json, CASES.md, goldens) or specs/ changed in this range, so nothing was weakened and no floor was lowered.
+
+### F5: closed
+
+What is on file:
+- Delegation: PROJECT_MEMORY.md:61 and reviews/audit/slice-7-qa.md (new last section) quote Lakshya verbatim, "can you check for me", given after the builder told him E5.6 cannot be delegated. The context handed to me with this task carries that same line as his own message to the session, so I take it as his words, not a builder summary. My F5 asked for his pass or one written line handing it off; a delegation is that line. E5.6 stays his (C2), and the record says so.
+- The pass: 8 rows at 1280 and 390 px covering add (with an FX_REQUIRED refusal first), approve with three codes and a note, Download CSV, open, remove, a NEEDS INPUT add at 390, and U2 not reusing U1. That is every step Q5 (a) names.
+
+What I re-verified by mechanism (u1.mjs, u1s.mjs, real src/engine and public/session.mjs, seed with rfq.today set as app.js:11 does):
+- U1 numbers: evals/exact.mjs exactLanded on the quote you gave me returns total 9776124 cents and unitTenThousandths 2444031. The engine through the session returns totalLanded 9776124, unitLanded 244.4031, landed rank 3. This matches the record's 97761.24, 244.4031 and "landed rank 3".
+- The FX_REQUIRED refusal without a rate is real (my first addQuote returned FX_REQUIRED).
+- Approving U1 with LEAD_TIME, DUAL_SOURCE, OTHER and the note "=Second source for EU plant, test only" succeeds. Then exportCsv 'csv' and exportCsv 'dry-run' return the same text (`c.text === d.text` true) and the same fileHash. The text has 6 CRLF lines (header plus 5 rows) and 33 header fields. The U1 row ends in "USER ENTERED", carries "LEAD_TIME; DUAL_SOURCE; OTHER" and `"'=Second source for EU plant, test only"`, so the apostrophe guard is applied. My hash (af5597c1) differs from the record's 41409867 because my reviewer and time differ; that is expected and does not contradict the record, since the claim is "csv hash equals dry-run hash", which holds.
+- The download path: the CSV button (public/app.js:91) passes `x.text` from that same export into download() (app.js:37-40). `git diff main...slice-7 -- public/app.js` shows no changed line in download() or the csv dispatch, and the function body equals main's. So the bytes saved are the hashed text, and the browser save step is the slice 6 path Lakshya already hand-checked (PROJECT_MEMORY.md:100).
+
+What is still not seen by anyone in slice 7: the file opened in Excel or Google Sheets. The record says this plainly ("Not covered"). The content is proven equal to the parsed dry run and the save code is unchanged, so this is not blocking. If Lakshya wants it, it fits in the C2 session (item 3 below).
+
+### N7, N8, N10
+
+- **N7: done (4433990).** reviews/reliability/slice-7.md now has "Decisions L1 to L3 (audit N7)" with each answer quoted and the L2 "(b) shown labeled (a)" note plus "Yes, correct both". Criterion 4 now has a row for every BLOCKED item.
+- **N8: done (aa549eb).** reviews/security/slice-7.md:94 and PROJECT_MEMORY.md:62 record "Keep them filled", which also appears in the context I was given as his message.
+- **N10: done (4433990).** src/engine/index.mjs:495 and public/engine/index.js:495 build the BAD_NOTE text from `${NOTE_MAX}`; public/session.mjs:78 builds the ADD_LIMIT text from `${MAX_ADDED}`.
+- **N9:** still a slice 8 note, as agreed.
+
+Small stale line (not blocking): the builder's LOW-6 response (reviews/security/slice-7.md:95) still says "BAD_NOTE sentence no longer states the cap". After N10 it states it again, read from NOTE_MAX. One sentence to update. In the same class as N10, the BAD_REASON_CODE text "tick 1 to 7" (index.mjs:493) is a literal; it is a refusal message, not a display number, and REASON_CODES.length is the cap.
+
+### House rules, privacy, untracked files
+
+- Em-dashes: `git ls-files | xargs perl -CSD -ne 'print if /\x{2014}/'` printed nothing. This section has none.
+- Display numbers: `grep -nE "t\('[^']*[0-9]" public/view.mjs public/quote-form.mjs` has no hits.
+- Privacy: `python3 /private/tmp/claude-501/s/023414247870/scratchpad/sweep.py` over the 8 files changed in 70a00a3..d86dac1 printed "private-only terms checked: 8 hits: 0".
+- `git ls-files --error-unmatch` fails for both Lakshya_Jain_Resume_Base_Dec2026.pdf and .claude/launch.json, and neither is in `git diff main...slice-7 --name-only`. Both are untracked. I did not open the PDF.
+- Memory: the decisions log has lines 61 and 62 for this range. The current state header still reads "slice 6 done" (line 89) and the Harness row shows the old counts (line 98). That update is due with C1, after this PASS (item 1).
+
+### Still required (numbered)
+
+These are merge conditions, not PASS conditions:
+1. **C1, builder:** raise evals/floors.json to E2 20, E5 11, E6 11 (floor and baseline), show `npm run evals` green on the PR, then update the PROJECT_MEMORY.md current state header and the Harness and Page rows for slice 7.
+2. **C2, Lakshya:** re-time E5.6 on the preview. The builder writes reviews/audit/stranger-loop.json only with his number, time, browser and date.
+3. **Optional, Lakshya:** in the same sitting as C2, save one CSV and open it in a spreadsheet. The builder adds one line to slice-7-qa.md.
+4. **Builder, one sentence:** update the stale LOW-6 response line in reviews/security/slice-7.md:95.
+
+Credit by name:
+- The builder wrote an honest hand-pass record. It says plainly that the save dialog blocked the file, and backs the CSV claim with a hash match I could reproduce in structure.
+- The builder closed N7, N8 and N10 in small, exact commits that touch nothing frozen.
+- Lakshya gave clear, quotable answers ("can you check for me", "Keep them filled") that make the record checkable.
+
+What I did not check: real browser clicks (I reproduced the session path in node, not the DOM), the 390 px layout and the "5 quotes in: 4 ranked, 1 needs input" summary text, and production headers.
