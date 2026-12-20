@@ -5,7 +5,7 @@ import { extname, join, normalize } from 'node:path';
 // Headers come from vercel.json, so the local preview and the deploy use one source (reliability slice-6 R12).
 const headers = Object.fromEntries(JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8')).headers[0].headers.map((h) => [h.key, h.value]));
 const root = new URL('../public/', import.meta.url).pathname; // serve only public/, the same tree Vercel serves
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
 createServer(async (req, res) => {
   let path; try { path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, ''); } catch { res.writeHead(400); res.end('bad request'); return; } // a malformed %-escape must not stop the server
   if (path === '/') path = '/index.html';

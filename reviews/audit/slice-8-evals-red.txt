@@ -1,0 +1,39 @@
+
+Eval harness 
+
+Decision date: 2026-12-21 (from data/seed.json)
+Harness check: ok every case belongs to a set in evals/floors.json
+Harness check: ok public/engine/index.js and public/seed.js equal src/engine and data/seed.json (run node scripts/stage-public.mjs)
+Harness check: ok gatingCases name real cases of their set, only on a set with gating false
+Harness check: ok vercel.json sets the slice 6 security headers, serve.mjs uses them, index.html has no inline script or style
+Harness check: ok evals/exact.mjs selfTest against the E1 hand calcs
+Harness check: ok data/answer-key.json matches the E1 literals in evals/cases.mjs
+Harness check: ok every E1 to E4 case gives the same result on both paths
+Harness check: ok pipeline output equals compare() output byte for byte
+
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           20/24   20/24     20     20        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    11/12   -         11     11        yes     GREEN
+E6   Ledger          11/11   -         11     11        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+E8   Limits          0/4     -         4      0         no      RED
+
+Cases that reached the pipeline: 49 of 52 (not reached: E2.16, E2.18, E2.20)
+
+Failing cases (9):
+  x E2.21 A hole in the price breaks abstains, never crashes (P1) Cannot read properties of undefined (reading 'minQty')
+  x E2.22 A required field that is inherited or hidden abstains, never crashes or prices without it (P2) Cannot convert undefined to a BigInt
+  x E2.23 Tied quotes are ordered by id in code-unit order, the same in Node and every browser (P3) Expected values to be strictly deep-equal:
+  x E2.24 Validation runs no caller toString; an incoterm or label that is not text is never used (P4) caller toString ran
+  x E5.12 Check before add: the form shows the engine sticker per unit before the quote is added (red until built) not built: session previewQuote (next red metric)
+  x E8.1 docs/LIMITS.md exists and follows the plain-text rules (no em-dash, no address, only the repo URL) ENOENT: no such file or directory, open '/Users/lakshyajain/slip-rfq-landed-cost/docs/LIMITS.md'
+  x E8.2 Every carried limit is listed once by tag, under Known limits or Not tested, with a source that exists ENOENT: no such file or directory, open '/Users/lakshyajain/slip-rfq-landed-cost/docs/LIMITS.md'
+  x E8.3 Every number in docs/LIMITS.md is read from its source; prose holds no other digit ENOENT: no such file or directory, open '/Users/lakshyajain/slip-rfq-landed-cost/docs/LIMITS.md'
+  x E8.4 docs/LIMITS.md has the required sections, banner, honesty line and next red metric ENOENT: no such file or directory, open '/Users/lakshyajain/slip-rfq-landed-cost/docs/LIMITS.md'
+
+Gate: PASS (0 gating set(s) or case(s) below floor)
+
+EXIT=0

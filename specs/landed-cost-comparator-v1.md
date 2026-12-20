@@ -82,7 +82,8 @@ Data generator knows the true answer it plants.
 4. Pipeline stages with a ledger checkpoint per stage and a halt switch; eval scores identical through the direct path and the pipeline.
 5. Review surface in Slip's look: worst-confidence quotes first, flags grouped by cause, line-item waterfall, sticker vs landed rank, banner, roadmap panel.
 6. Human approval (named reviewer, reason code, overrides recorded) and exits by contract (CSV for a NetSuite import, printable summary, dry-run preview, every emitted row re-verified). E5 green.
-7. LIMITS.md published and tested in CI, demo-live deploy, served commit matches main, stranger check in incognito, next red metric chosen.
+7. Add your own quote through a form, and several approval reasons plus a note (renumbered, see section 11 slice 7).
+8. docs/LIMITS.md published and tested in CI (set E8), GitHub Actions pinned to commit SHAs, old bugs P1 to P4 fixed, demo-live deploy, served commit matches main, stranger check in incognito, next red metric E5.12 written red (section 11 slice 8 rules).
 
 ## 10. Security and data rules
 No real Slip, supplier or price data. No secrets in the repo. Static site, no backend, no tracking scripts, no external calls at runtime. No Slip logo or trademark use implying endorsement.
@@ -151,7 +152,7 @@ Slice 2 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-2.md
 | 10 Storage as governance | Append-only, hash-chained ledger; nothing changes without an event; conflicts show both values (for example DDP quote with a duty value entered) | 3 |
 | 11 Exits by contract | Declared export shapes, dry-run separate from download, rows re-verified against the approved record | 6 |
 | 12 LLM last | Not in Feature 1. Feature 2 (quote email reading) must freeze its own hallucination trap red before it ships | n/a |
-| 13 Deploy and limits | Demo-live per D1, LIMITS.md tested in CI, next red metric named | 7 |
+| 13 Deploy and limits | Demo-live per D1, LIMITS.md tested in CI, next red metric named | 8 |
 
 Structural safety (made unreachable, not forbidden):
 - A quote with a missing required input cannot be built as a RankableQuote type, so the ranker cannot receive it.
@@ -166,7 +167,7 @@ Slice 3 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-3.md
 - Ledger API: append(type, payload, at), entries(), verify(), toJsonl(), head(); no update, delete or clear. A failed append throws a named Refusal and leaves the ledger unchanged; cap 10,000 events. verify() never throws.
 - Time: at is supplied by the caller, UTC whole seconds, never going backwards; the engine never reads the clock. Shown as time reported by this browser.
 - Record before act: approve() and exportCsv() are unchanged in slice 3. At slice 6 each appends its event first and acts only if the append succeeds. Not claimed as enforced until slice 6.
-- Known limits for LIMITS.md (slice 7): entries are not signed; cutting entries off the end is caught only by comparing the head hash; time is what the browser reports.
+- Known limits for LIMITS.md (slice 8): entries are not signed; cutting entries off the end is caught only by comparing the head hash; time is what the browser reports.
 - New eval set E6 (10 cases, floor 10, baseline 0), gating only after the slice 3 audit passes.
 - Format detail (approved by Lakshya 2026-12-18, "Yes, add it", from reliability review, reviews/reliability/slice-3.md): Canonical JSON follows RFC 8785: keys sorted by UTF-16 code units, JSON.stringify for strings and numbers, -0 written as 0, no whitespace; undefined, non-finite numbers, lone surrogates, sparse arrays and non-plain objects are refused; text is not Unicode-normalized. Each hash is SHA-256 of the UTF-8 canonical JSON of { v, seq, at, type, payload, prev }. v stays 1 when an event type is added. verify() and verifyJsonl() stop at the first bad line and report its position with one of BAD_LINE, NOT_CANONICAL, BAD_SHAPE, BAD_VERSION, BAD_SEQ, BAD_PREV, BAD_HASH, BAD_TYPE, BAD_PAYLOAD, BAD_TIME, then HEAD_MISMATCH or BAD_EXPECTED_HEAD; verifyJsonl also returns BAD_INPUT (not text) and TOO_LARGE (more than 10,000 lines or too many characters) with no line position (added by Lakshya 2026-12-18, "Yes, add them"); they never throw. Lines are at most 65,536 characters. INPUT_EDITED target is the quote id for scope quote and null otherwise; old and new are single values. append() returns the stored entry. The full 64-character head is shown at download; the 8 characters in the file name are a label only.
 
@@ -212,6 +213,13 @@ Slice 5 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-5.md
   - Q3 approval: reasonCodes replaces reasonCode, 1 to 7 distinct codes from REASON_CODES; on an override LOWEST_LANDED may not be ticked; OTHER requires a note. Optional note up to 200 characters, one line, reviewer-name character rules. The note is the one exception to the ledger's no-free-text rule; it appears in the APPROVAL payload. One-way door for the ledger format.
   - Q4 CSV: 33 columns; reason_code renamed reason_codes, joined with "; " like flags; approval_note follows it. The golden CSV is retyped by hand before the code.
   - Q5 tests: new E2.19, E2.20, E5.10, E5.11, E6.11, committed red before the code; floors rise to E2 20, E5 11, E6 11 after the audit. Frozen cases that change only by the reasonCode rename or the new payload: E2.4, E2.16 to E2.18, E5.3 to E5.5, E6.3 and its golden fixture, E6.7. Lakshya re-times the stranger loop (E5.6). The light theme line also supersedes the section 11 "Look:" paragraph (re-audit note 1).
+- Slice 8 rules (approved by Lakshya 2026-12-19, "1a 2try to fix max 3b 4a 5a"; reviews/checkpoints/slice-8.md):
+  - Slice 8 delivers docs/LIMITS.md with its CI test set E8 "Limits" (floor 4, gating after the audit PASS), GitHub Actions pinned to full commit SHAs, the production checks (served commit equals main, five headers, a stranger check in a private window by Lakshya) and the next red metric.
+  - Old bugs P1 to P4 (reliability slice-4): fixed as far as can be done safely, each with a new E2 case seen red first; any not fixed is a published limit with the reason.
+  - Next red metric: E5.12 "check before add" (the form shows the sticker USD per unit from the typed price and FX before the quote is added), written and seen failing, not built in slice 8. Break-even is listed in LIMITS.md and the roadmap as the question for the sourcing lead.
+  - Outreach drafts live only in the git-ignored DRAFTS_PRIVATE.md and in chat; the builder never sends, posts or emails anything.
+  - Footer link to the limits (Lakshya 2026-12-20, "Add the link", then "Same-site copy"; audit slice-8 F4): the footer has one link, Known limits, to ./limits.txt, a byte copy of docs/LIMITS.md made by scripts/stage-public.mjs and checked by the harness and E8.5. No external URL, so frozen E5.2 is unchanged. E8 has five cases; its floor becomes 5 at close.
+  - Slice 8 reliability decisions (approved by Lakshya 2026-12-19, "L1a L2a"; reviews/reliability/slice-8.md): L1: E8.1 checks only generic patterns (no em-dash, no e-mail address or handle, only the repo or stranger-loop URL, no private file named as a source); the private-term sweep stays the manual pre-commit check. L2: E5.12 is the twelfth E5 case at floor 11 and stays red on purpose; the commit that makes it pass raises the E5 floor to 12.
 - Slice 7 reliability decisions (approved by Lakshya 2026-12-19, "L1a L2a L3 yes"; reviews/reliability/slice-7.md):
   - L1: CSV data_label stays SYNTHETIC on the seed quotes and is USER ENTERED on quotes added through the form.
   - L2: at most 8 added quotes at once; ids count on (U1, U2, ... U9 and up) and are never reused after a removal. This is option (b) of reviews/reliability/slice-7.md; it was shown to Lakshya labeled "(a)", he answered "L2a" to that description, and confirmed it on 2026-12-19 ("Yes, correct both").

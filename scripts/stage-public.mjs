@@ -5,6 +5,7 @@ const root = new URL('../', import.meta.url);
 const want = {
   'public/engine/index.js': readFileSync(new URL('src/engine/index.mjs', root), 'utf8'),
   'public/seed.js': 'export default ' + readFileSync(new URL('data/seed.json', root), 'utf8'),
+  'public/limits.txt': readFileSync(new URL('docs/LIMITS.md', root), 'utf8'), // same-site copy for the footer link (Lakshya, slice 8 audit F4)
 };
 export function stale() {
   return Object.entries(want).filter(([f, text]) => { try { return readFileSync(new URL(f, root), 'utf8') !== text; } catch { return true; } }).map(([f]) => f);

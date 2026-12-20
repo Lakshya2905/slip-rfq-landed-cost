@@ -5,4 +5,5 @@ node_modules/
 public/version.json
 public/vercel.json
 PRIVATE_NOTES.md
+DRAFTS_PRIVATE.md
 .vercel

@@ -8,7 +8,7 @@ import { golden as ledgerGolden } from './ledger-golden.mjs';
 import { golden as pipelineGolden, write as canonWrite } from './pipeline-golden.mjs';
 import { cells as csvCells, GOLDEN_SEED_CSV, goldenHead, sha as csvSha } from './csv-check.mjs';
 import { exactLanded } from './exact.mjs';
-import { readdirSync } from 'node:fs';
+import { readdirSync, existsSync } from 'node:fs';
 // Page modules (slice 5). Missing modules make E5.2 fail, never the whole harness.
 const SESSION = await import('../public/session.mjs').catch(() => null);
 const PAGE = await Promise.all(['view', 'scenarios', 'format', 'quote-form'].map((n) => import(`../public/${n}.mjs`))).then((ms) => Object.assign({}, ...ms)).catch(() => null);
@@ -171,6 +171,18 @@ function checkTree(tree, data, expected, scId) {
   for (const [id, fl] of Object.entries(SCEN[scId].flags)) assert.deepEqual(nodes.filter((n) => n.ctx.field === 'flag' && n.ctx.quote === id).map((n) => n.text), fl, `${scId} flags of ${id}`);
   return nodes;
 }
+// Slice 8 E8 helpers (reviews/reliability/slice-8.md sections 3 and 4). LIMIT_TAGS only grows.
+const limitsText = () => readFileSync(new URL('../docs/LIMITS.md', import.meta.url), 'utf8');
+const REPO_URL = 'https://github.com/Lakshya2905/slip-rfq-landed-cost';
+const STRANGER = () => JSON.parse(readFileSync(new URL('../reviews/audit/stranger-loop.json', import.meta.url), 'utf8'));
+const PRIVATE_FILES = /PRIVATE_NOTES\.md|DRAFTS_PRIVATE\.md/;
+const LIMITS_HEADINGS = ['## Numbers checked by CI', '## Built and green', '## Fixed in slice 8', '## Known limits', '## Not tested', '## Next red metric'];
+const LIMIT_TAGS = Object.freeze(['LIM-RATES-ILLUSTRATIVE', 'LIM-MPF-VALUES', 'LIM-MPF-INFORMAL', 'LIM-DOMESTIC-NON-DDP', 'LIM-CV-BASIS', 'LIM-NRE-APPORTION', 'LIM-FX-NOT-CBP',
+  'LIM-FX-INVERSE', 'LIM-FX-SHARED', 'LIM-LATE-NO-BUFFER', 'LIM-MOQ-MEMO', 'LIM-CARRY-BASE', 'LIM-PAY-OVERLAP', 'LIM-LEDGER-UNSIGNED', 'LIM-LEDGER-TRUNCATION', 'LIM-TIME-BROWSER',
+  'LIM-NO-LEAP-SECOND', 'LIM-NAMES-AS-TYPED', 'LIM-NAME-CLAIM', 'LIM-NAME-CHARS-REFUSED', 'LIM-PERSONAL-DATA-KEPT', 'LIM-OLD-RUN-RECORDS', 'LIM-ADDED-HASH-ONLY', 'LIM-FP-UNREAD',
+  'LIM-FP-CHANGING-READ', 'LIM-FP-INHERITED', 'LIM-GETTERS-RUN', 'LIM-STAGE-THROW', 'LIM-NO-RESUME', 'LIM-PIPELINE-DIVERGENCE', 'LIM-APPROVE-GETTER', 'LIM-VIEW-AT-OWNKEY',
+  'LIM-ENGINE-DUP-MINQTY', 'LIM-BROWSER-FLOOR', 'LIM-BROWSERS-UNTESTED', 'LIM-CSV-NO-BOM', 'LIM-NETSUITE-UNVERIFIED', 'LIM-SELF-REPORTED', 'LIM-HARNESS-NODE-ONLY', 'LIM-N9-SELFCHECK',
+  'LIM-SINGLE-RATER', 'LIM-COST-ELEMENTS-ASKED', 'LIM-PDF-NOT-BUILT', 'LIM-PINS-MANUAL']);
 export const E1_KEY = {
   A: { qty: 500, lines: LINES(9507042, 315000, 29466, 2642958, 32932, 11884, 15000, 0, 58605, 218564), total: 12831451, unit: 256.629, sticker: 190.1408, memo: 85543 },
   B: { qty: 400, lines: LINES(8560000, 50000, 0, 232960, 28820, 10400, 15000, 0, 0, 145364), total: 9042544, unit: 226.0636, sticker: 214 },
@@ -1100,4 +1112,134 @@ export const cases = [
       const old = `{"acknowledgedFlags":[],"awardQuoteId":"B","outputHash":"${'ab'.repeat(32)}","reasonCode":"LOWEST_LANDED","reviewer":"Test Reviewer"}`;
       const tail = `"payload":${old},"prev":"${ZERO64}","seq":0,"type":"APPROVAL","v":1}`; const hh = nodeSha(`{"at":"${AT}",${tail}`);
       assert.deepEqual(e.verifyJsonl(`{"at":"${AT}","hash":"${hh}",${tail}\n`), bad(0, 'BAD_PAYLOAD')); } },
+  // Slice 8 (reviews/reliability/slice-8.md section 2): old bugs P1 to P4, each changes one thing from a clean seed quote.
+  { id: 'E2.21', set: 'E2', title: 'A hole in the price breaks abstains, never crashes (P1)', run: (e, s) => {
+      const q = quote(s, 'B'); q.priceBreaks = [, { minQty: 300, unitPrice: 214 }]; // eslint-disable-line no-sparse-arrays
+      const r = e.compare(s.rfq, [q, quote(s, 'C')], s.assumptions);
+      assert.ok(r.abstained.some((a) => a.id === 'B' && a.needs.includes('priceBreaks'))); assert.equal(r.results.B, undefined);
+      assert.deepEqual(r.ranked.map((x) => x.id), ['C']);
+      const q2 = quote(s, 'B'); q2.priceBreaks = new Array(1); // only a hole: every() is vacuously true
+      assert.ok(e.compare(s.rfq, [q2], s.assumptions).abstained.some((a) => a.id === 'B' && a.needs.includes('priceBreaks')));
+      assert.equal(e.compare(s.rfq, [quote(s, 'B')], s.assumptions).results.B.totalLanded, 9042544); // control: E1 key for B
+    } },
+  { id: 'E2.22', set: 'E2', title: 'A required field that is inherited or hidden abstains, never crashes or prices without it (P2)', run: (e, s) => {
+      const { moq, ...restA } = quote(s, 'A');
+      const r1 = e.compare(s.rfq, [Object.assign(Object.create({ moq }), restA)], s.assumptions);
+      assert.ok(r1.abstained.some((a) => a.id === 'A' && a.needs.includes('moq'))); assert.equal(r1.results.A, undefined);
+      const hid = quote(s, 'A'); Object.defineProperty(hid, 'mode', { value: 'ocean', enumerable: false, configurable: true, writable: true });
+      const r2 = e.compare(s.rfq, [hid], s.assumptions);
+      assert.ok(r2.abstained.some((a) => a.id === 'A' && a.needs.includes('mode'))); assert.equal(r2.results.A, undefined); // before the fix: ranks at 12,819,567 with HMF 0
+      const { usmcaQualifies, ...restC } = quote(s, 'C');
+      const r3 = e.compare(s.rfq, [Object.assign(Object.create({ usmcaQualifies }), restC)], s.assumptions);
+      assert.ok(r3.abstained.some((a) => a.id === 'C' && a.needs.includes('dutyRate')));
+      assert.equal(e.compare(s.rfq, [{ ...restA, moq }], s.assumptions).results.A.totalLanded, 12831451); // control: own copy ranks with the E1 key
+    } },
+  { id: 'E2.23', set: 'E2', title: 'Tied quotes are ordered by id in code-unit order, the same in Node and every browser (P3)', run: (e, s) => {
+      const lower = quote(s, 'B'); lower.id = 'a';
+      for (const qs of [[lower, quote(s, 'B')], [quote(s, 'B'), lower]]) assert.deepEqual(e.compare(s.rfq, qs, s.assumptions).ranked.map((x) => x.id), ['B', 'a']); // U+0042 before U+0061
+      const z = quote(s, 'B'); z.id = 'Z'; const u = quote(s, 'B'); u.id = '_1';
+      assert.deepEqual(e.compare(s.rfq, [u, z], s.assumptions).ranked.map((x) => x.id), ['Z', '_1']); // U+005A before U+005F
+      const t = pipe(e, s, {}, [lower, quote(s, 'B')]); assert.deepEqual([...t.L.entries().at(-1).payload.rankedIds], ['B', 'a']);
+      const ids = ['U2', 'A', 'U10'].map((id) => ({ ...quote(s, 'A'), id }));
+      assert.deepEqual(e.compare(s.rfq, ids, s.assumptions).ranked.map((x) => x.id), ['A', 'U10', 'U2']); // guard: the same before and after
+      const src = readFileSync(new URL('../src/engine/index.mjs', import.meta.url), 'utf8');
+      assert.ok(!/localeCompare\s*\(/.test(src), 'engine still calls localeCompare');
+    } },
+  { id: 'E2.24', set: 'E2', title: 'Validation runs no caller toString; an incoterm or label that is not text is never used (P4)', run: (e, s) => {
+      let n = 0; const q = quote(s, 'A'); q.incoterm = { toString() { n++; return 'FOB'; } };
+      const r = e.compare(s.rfq, [q], s.assumptions);
+      assert.equal(n, 0, 'caller toString ran'); assert.ok(r.abstained.some((a) => a.id === 'A' && a.needs.includes('incoterm')));
+      for (const inc of [['FOB'], new String('DDP')]) { // eslint-disable-line no-new-wrappers
+        const q2 = quote(s, inc instanceof String ? 'D' : 'A'); q2.incoterm = inc;
+        const r2 = e.compare(s.rfq, [q2], s.assumptions); assert.equal(Object.keys(r2.results).length, 0); assert.ok(r2.abstained[0].needs.includes('incoterm'));
+      } // before the fix ['FOB'] ranks A at 12,801,985 with insurance 0
+      let m = 0; const a = clone(s.assumptions); a.brokerFee.provenance = { toString() { m++; return 'default (illustrative)'; } };
+      const bf = e.compare(s.rfq, [quote(s, 'B')], a).results.B.lines.find((l) => l.name === 'Broker fee');
+      assert.equal(m, 0, 'caller toString ran on a label'); assert.equal(bf.amount, 15000);
+      assert.equal(bf.inputs[0].provenance, 'user assumption'); assert.equal(bf.inputs[0].note, undefined);
+    } },
+  // Slice 8 next red metric (reliability slice-8 section 5; spec section 11, L2). Red on purpose until built; the commit that makes it pass raises the E5 floor to 12.
+  { id: 'E5.12', set: 'E5', title: 'Check before add: the form shows the engine sticker per unit before the quote is added (red until built)', run: (e, s) => {
+      assert.ok(SESSION && PAGE, 'page modules are missing');
+      const S = SESSION.createSession(e, inputsOf(s)); S.select('seed', AT);
+      assert.equal(typeof S.previewQuote, 'function', 'not built: session previewQuote (next red metric)');
+      const L = S.state().ledger, n = L.entries().length, h = L.head(), before = clone(S.state().input);
+      const shown = () => walk(PAGE.buildView(S.state())).filter((x) => x.ctx.field === 'previewSticker');
+      S.previewQuote(FORM_A); // CNY at the stored 7.10, row 500 at order qty 500
+      const ns = shown(); assert.equal(ns.length, 1); assert.equal(ns[0].from, 'preview.unitSticker'); assert.equal(parseBack(ns[0].text), tenK(E1_KEY.A.sticker));
+      const jpy = { ...FORM_A, currency: 'JPY', unitPrice1: '30000', minQty2: '', unitPrice2: '' };
+      S.previewQuote({ ...jpy, fxRate: '150' }); assert.equal(shown()[0].text, '$200.0000'); // 30000 / 150, by hand
+      S.previewQuote({ ...jpy, fxRate: '0.006667' }); assert.equal(shown()[0].text, '$4,499,775.0112'); // inverted rate, by hand (reliability slice-8 section 5)
+      S.previewQuote({ ...FORM_A, unitPrice1: '' }); assert.equal(shown().length, 0, 'a blank price shows no number');
+      S.previewQuote({ ...FORM_A, unitPrice1: '1e3' }); assert.equal(shown().length, 0, 'a refused form shows no number');
+      assert.equal(L.entries().length, n); assert.equal(L.head(), h); assert.deepStrictEqual(S.state().input, before);
+    } },
+  // Slice 8 E8 "Limits" (reliability slice-8 section 3; spec section 11, L1). Each case reads docs/LIMITS.md first.
+  { id: 'E8.1', set: 'E8', title: 'docs/LIMITS.md exists and follows the plain-text rules (no em-dash, no address, only the repo URL)', run: () => {
+      const t = limitsText();
+      assert.ok(t.isWellFormed() && t.endsWith('\n'), 'not well-formed text ending in a newline');
+      assert.ok(!t.includes('\u2014') && !t.includes('&mdash;'), 'em-dash');
+      assert.ok(!/[^\s@<>]+@[^\s@<>]+\.[A-Za-z]{2,}/.test(t) && !/(^|\s)@\w/m.test(t), 'an e-mail address or a handle');
+      for (const u of t.match(/https?:\/\/\S+/g) ?? []) assert.ok(u.startsWith(REPO_URL) || u === STRANGER().url, `URL not allowed: ${u}`);
+      assert.ok(!PRIVATE_FILES.test(t), 'names a private file');
+    } },
+  { id: 'E8.2', set: 'E8', title: 'Every carried limit is listed once by tag, under Known limits or Not tested, with a source that exists', run: () => {
+      const t = limitsText(), lines = t.split('\n');
+      const found = [...t.matchAll(/\[(LIM-[A-Z0-9-]+)\]/g)].map((m) => m[1]);
+      assert.deepEqual([...found].sort(), [...LIMIT_TAGS].sort(), 'tags differ from LIMIT_TAGS');
+      let section = '';
+      for (const l of lines) {
+        if (l.startsWith('## ')) section = l;
+        const tag = /\[(LIM-[A-Z0-9-]+)\]/.exec(l); if (!tag) continue;
+        assert.ok(section === '## Known limits' || section === '## Not tested', `${tag[1]} is under ${section}`);
+        const src = /Source: (.+)$/.exec(l); assert.ok(src, `${tag[1]} has no Source:`);
+        for (const part of src[1].split(';').map((x) => x.trim())) {
+          const m = /^([\w./-]+?)(?::(\d+)(?:-(\d+))?)?$/.exec(part); assert.ok(m, `${tag[1]}: bad source ${part}`);
+          assert.ok(!PRIVATE_FILES.test(m[1]) && existsSync(new URL(`../${m[1]}`, import.meta.url)), `${tag[1]}: no such file ${m[1]}`);
+          if (m[2]) assert.ok(readFileSync(new URL(`../${m[1]}`, import.meta.url), 'utf8').split('\n').length >= Number(m[3] ?? m[2]), `${tag[1]}: ${part} is past the end`);
+        }
+      }
+    } },
+  { id: 'E8.3', set: 'E8', title: 'Every number in docs/LIMITS.md is read from its source; prose holds no other digit', run: (e, s) => {
+      const t = limitsText();
+      const blocks = [...t.matchAll(/^```numbers\n([\s\S]*?)^```$/gm)]; assert.equal(blocks.length, 1, 'needs exactly one numbers block');
+      const floors = JSON.parse(readFileSync(new URL('./floors.json', import.meta.url), 'utf8'));
+      const want = {};
+      for (const set of Object.keys(floors).filter((k) => !k.startsWith('_'))) { want[`${set} floor`] = String(floors[set].floor); want[`${set} cases`] = String(cases.filter((c) => c.set === set).length); }
+      const st = STRANGER();
+      Object.assign(want, { 'seed quotes': String(s.quotes.length), 'csv columns': String(e.EXPORT_COLUMNS.length), 'ledger max events': String(e.LEDGER_MAX),
+        'note max characters': String(e.NOTE_MAX), 'added quotes at once': String(SESSION.createSession(e, inputsOf(s)).state().limits.added),
+        'mpf rate': String(s.assumptions.mpf.rate), 'mpf min usd': String(s.assumptions.mpf.min), 'mpf max usd': String(s.assumptions.mpf.max),
+        'stranger seconds': String(st.seconds), 'stranger date': st.date });
+      const got = {}, cites = [];
+      for (const l of blocks[0][1].split('\n').filter(Boolean)) {
+        const c = /^cite: (.+) \| ([\w./-]+)$/.exec(l);
+        if (c) { assert.ok(readFileSync(new URL(`../${c[2]}`, import.meta.url), 'utf8').includes(c[1]), `cite not in ${c[2]}: ${c[1]}`); cites.push(c[1]); continue; }
+        const kv = /^([^:]+): (.+)$/.exec(l); assert.ok(kv && Object.hasOwn(want, kv[1]), `unknown line: ${l}`); got[kv[1]] = kv[2];
+      }
+      assert.deepEqual(got, want);
+      let prose = t.replace(blocks[0][0], '');
+      for (const c of cites) prose = prose.replaceAll(c, '');
+      for (const re of [/\[LIM-[A-Z0-9-]+\]/g, /\bE\d+(?:\.\d+)?\b/g, /[\w.-]+(?:\/[\w.-]+)*\.(?:md|mjs|js|json|yml|html|css)(?::\d+(?:-\d+)?)?/g, /\d{4}-\d{2}-\d{2}/g, /slice[- ]\d+/gi,
+        /\b(?:P|LOW-|N|R|L|M|H|F|D|B|C)\d+\b/g, /FY\d{4}/g, /SHA-256/g, /UTF-8/g, /RFC 8785/g, /U\+[0-9A-F]{4,6}/g]) prose = prose.replace(re, '');
+      const left = /.*\d.*/.exec(prose); assert.equal(left, null, `a digit in prose: ${left?.[0]}`);
+    } },
+  { id: 'E8.4', set: 'E8', title: 'docs/LIMITS.md has the required sections, banner, honesty line and next red metric', run: () => {
+      const t = limitsText(), heads = t.split('\n').filter((l) => l.startsWith('## '));
+      assert.deepEqual(heads, LIMITS_HEADINGS);
+      const once = (x) => assert.equal(t.split(x).length - 1, 1, `not exactly once: ${x}`);
+      once(BANNER); once('Lakshya designs the logic and uses Claude Code to build it.');
+      const section = (h) => t.split(`${h}\n`)[1].split('\n## ')[0];
+      const known = section('## Known limits'), groups = known.split('\n### ').slice(1);
+      assert.ok(groups.length > 0, 'Known limits has no ### groups');
+      for (const g of groups) assert.ok(/\[LIM-[A-Z0-9-]+\]/.test(g), `group without a limit: ${g.split('\n')[0]}`);
+      const next = section('## Next red metric'); assert.ok(next.includes('E5.12') && next.includes('break-even'), 'Next red metric must name E5.12 and break-even');
+      const fixed = section('## Fixed in slice 8'); for (const id of ['E2.21', 'E2.22', 'E2.23', 'E2.24']) assert.ok(fixed.includes(id), `Fixed in slice 8 does not name ${id}`);
+    } },
+  { id: 'E8.5', set: 'E8', title: 'The page footer links to a same-site copy of docs/LIMITS.md that equals the file (Lakshya, audit F4, 2026-12-20)', run: () => {
+      const foot = /<footer>([\s\S]*?)<\/footer>/.exec(pub('index.html')); assert.ok(foot, 'no footer');
+      const links = [...foot[1].matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
+      assert.deepEqual(links.map((m) => [m[1], m[2]]), [['./limits.txt', 'Known limits']]);
+      assert.equal(pub('limits.txt'), limitsText(), 'public/limits.txt differs from docs/LIMITS.md (run node scripts/stage-public.mjs)');
+    } },
 ];

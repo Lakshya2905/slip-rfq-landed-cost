@@ -1,0 +1,37 @@
+
+> slip-rfq-landed-cost@0.0.0 evals
+> node data/generate.mjs --check && node evals/run.mjs
+
+generator check: seed matches planted data, answer key is current
+
+Eval harness 
+
+Decision date: 2026-12-21 (from data/seed.json)
+Harness check: ok every case belongs to a set in evals/floors.json
+Harness check: ok public/engine/index.js and public/seed.js equal src/engine and data/seed.json (run node scripts/stage-public.mjs)
+Harness check: ok gatingCases name real cases of their set, only on a set with gating false
+Harness check: ok vercel.json sets the slice 6 security headers, serve.mjs uses them, index.html has no inline script or style
+Harness check: ok evals/exact.mjs selfTest against the E1 hand calcs
+Harness check: ok data/answer-key.json matches the E1 literals in evals/cases.mjs
+Harness check: ok every E1 to E4 case gives the same result on both paths
+Harness check: ok pipeline output equals compare() output byte for byte
+
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           24/24   24/24     24     24        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    11/12   -         11     11        yes     GREEN
+E6   Ledger          11/11   -         11     11        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+E8   Limits          5/5     -         5      5         yes     GREEN
+
+Cases that reached the pipeline: 49 of 52 (not reached: E2.16, E2.18, E2.20)
+
+Failing cases (1):
+  x E5.12 Check before add: the form shows the engine sticker per unit before the quote is added (red until built) not built: session previewQuote (next red metric)
+
+Gate: PASS (0 gating set(s) or case(s) below floor)
+
+EXIT=0
+STRICT_EXIT=0

@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-20T04:34:53.640Z",
-  "commit": "232ef7f",
-  "strict": false,
+  "date": "2026-12-20T07:41:36.108Z",
+  "commit": "f7a059c",
+  "strict": true,
   "summary": {
     "E1": {
       "passed": 15,
@@ -11,11 +11,11 @@
       "pipeline": 15
     },
     "E2": {
-      "passed": 20,
-      "total": 20,
-      "floor": 20,
-      "direct": 20,
-      "pipeline": 20
+      "passed": 24,
+      "total": 24,
+      "floor": 24,
+      "direct": 24,
+      "pipeline": 24
     },
     "E3": {
       "passed": 8,
@@ -33,7 +33,7 @@
     },
     "E5": {
       "passed": 11,
-      "total": 11,
+      "total": 12,
       "floor": 11,
       "direct": 11,
       "pipeline": null
@@ -50,6 +50,13 @@
       "total": 8,
       "floor": 8,
       "direct": 8,
+      "pipeline": null
+    },
+    "E8": {
+      "passed": 5,
+      "total": 5,
+      "floor": 5,
+      "direct": 5,
       "pipeline": null
     }
   },
@@ -693,6 +700,85 @@
       "id": "E6.11",
       "set": "E6",
       "title": "QUOTE_ADDED, QUOTE_REMOVED and the new APPROVAL and OVERRIDE payloads are closed",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E2.21",
+      "set": "E2",
+      "title": "A hole in the price breaks abstains, never crashes (P1)",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
+    },
+    {
+      "id": "E2.22",
+      "set": "E2",
+      "title": "A required field that is inherited or hidden abstains, never crashes or prices without it (P2)",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
+    },
+    {
+      "id": "E2.23",
+      "set": "E2",
+      "title": "Tied quotes are ordered by id in code-unit order, the same in Node and every browser (P3)",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
+    },
+    {
+      "id": "E2.24",
+      "set": "E2",
+      "title": "Validation runs no caller toString; an incoterm or label that is not text is never used (P4)",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
+    },
+    {
+      "id": "E5.12",
+      "set": "E5",
+      "title": "Check before add: the form shows the engine sticker per unit before the quote is added (red until built)",
+      "pass": false,
+      "why": "not built: session previewQuote (next red metric)",
+      "directPass": false
+    },
+    {
+      "id": "E8.1",
+      "set": "E8",
+      "title": "docs/LIMITS.md exists and follows the plain-text rules (no em-dash, no address, only the repo URL)",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E8.2",
+      "set": "E8",
+      "title": "Every carried limit is listed once by tag, under Known limits or Not tested, with a source that exists",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E8.3",
+      "set": "E8",
+      "title": "Every number in docs/LIMITS.md is read from its source; prose holds no other digit",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E8.4",
+      "set": "E8",
+      "title": "docs/LIMITS.md has the required sections, banner, honesty line and next red metric",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E8.5",
+      "set": "E8",
+      "title": "The page footer links to a same-site copy of docs/LIMITS.md that equals the file (Lakshya, audit F4, 2026-12-20)",
       "pass": true,
       "directPass": true
     }
