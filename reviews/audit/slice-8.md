@@ -267,3 +267,12 @@ Credit by name:
 - reliability-architect for P2 and P4. I reproduced both silent wrong numbers, and both are now abstentions. Also for the numbers-block design behind E8.3, which caught every number mutation I made, and for an R5 proof recipe I could re-run exactly.
 - security-reviewer for MEDIUM-1, which turned into the right LIMITS.md wording, and for LOW-3, which named precisely the weakness F1 turned out to be.
 - The builder for four surgical engine fixes, each caught by exactly its own case. Also for a byte-identical 216-call fingerprint, a red run that reproduces at its commit, pins looked up rather than typed, and a LIMITS.md whose 44 tags, numbers block and wording are otherwise careful and plain.
+
+## Builder response (2026-12-20)
+
+| Finding | What was done |
+| --- | --- |
+| F1 Source lines one off | Shifted (spec +1, evals spec +2, CASES.md +1, all from this branch's own edits) and every cited line printed and read. Commit 5601b85. |
+| F2 break-even not on the roadmap | docs/ROADMAP.md rows added for E5.12 (red on purpose) and break-even (the question for the sourcing lead). Commit 5601b85. |
+| F3 no reliability builder response | Added for L1, L2, R1 to R16, mutations and F1, with the R5 numbers. Commit 5601b85. |
+| F4 footer link | Lakshya: "Add the link", then "Same-site copy" after a direct GitHub link failed frozen E5.2 (no external URL). Footer links to ./limits.txt, a byte copy staged by scripts/stage-public.mjs; new E8.5 seen red (no copy, wrong href) then green; browser check: the link opens /limits.txt as text/plain with no console error. |

@@ -26,7 +26,7 @@ E6 cases: 11
 E7 floor: 8
 E7 cases: 8
 E8 floor: 4
-E8 cases: 4
+E8 cases: 5
 seed quotes: 4
 csv columns: 33
 ledger max events: 10000

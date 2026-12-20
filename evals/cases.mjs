@@ -1236,4 +1236,10 @@ export const cases = [
       const next = section('## Next red metric'); assert.ok(next.includes('E5.12') && next.includes('break-even'), 'Next red metric must name E5.12 and break-even');
       const fixed = section('## Fixed in slice 8'); for (const id of ['E2.21', 'E2.22', 'E2.23', 'E2.24']) assert.ok(fixed.includes(id), `Fixed in slice 8 does not name ${id}`);
     } },
+  { id: 'E8.5', set: 'E8', title: 'The page footer links to a same-site copy of docs/LIMITS.md that equals the file (Lakshya, audit F4, 2026-12-20)', run: () => {
+      const foot = /<footer>([\s\S]*?)<\/footer>/.exec(pub('index.html')); assert.ok(foot, 'no footer');
+      const links = [...foot[1].matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
+      assert.deepEqual(links.map((m) => [m[1], m[2]]), [['./limits.txt', 'Known limits']]);
+      assert.equal(pub('limits.txt'), limitsText(), 'public/limits.txt differs from docs/LIMITS.md (run node scripts/stage-public.mjs)');
+    } },
 ];

@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-20T05:16:52.254Z",
-  "commit": "523f6b6",
-  "strict": false,
+  "date": "2026-12-20T07:35:47.785Z",
+  "commit": "5601b85",
+  "strict": true,
   "summary": {
     "E1": {
       "passed": 15,
@@ -53,10 +53,10 @@
       "pipeline": null
     },
     "E8": {
-      "passed": 4,
-      "total": 4,
+      "passed": 5,
+      "total": 5,
       "floor": 4,
-      "direct": 4,
+      "direct": 5,
       "pipeline": null
     }
   },
@@ -772,6 +772,13 @@
       "id": "E8.4",
       "set": "E8",
       "title": "docs/LIMITS.md has the required sections, banner, honesty line and next red metric",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E8.5",
+      "set": "E8",
+      "title": "The page footer links to a same-site copy of docs/LIMITS.md that equals the file (Lakshya, audit F4, 2026-12-20)",
       "pass": true,
       "directPass": true
     }
