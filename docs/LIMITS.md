@@ -4,7 +4,7 @@ Concept prototype by Lakshya Jain. Synthetic data. Not built by or for Slip Robo
 
 Lakshya designs the logic and uses Claude Code to build it.
 
-This file is checked by the eval harness on every push (set E8). A limit cannot be deleted, a number cannot drift and a new limit cannot be left out without the check failing. The source code and the full review trail are in this repository, under src/, evals/ and reviews/.
+This file is checked by the eval harness on every push (set E8): deleting a limit, letting a number drift or leaving a listed limit out makes the check fail. Set E8 blocks the build and the deploy once it gates, which starts when the slice 8 audit passes. The source code and the full review trail are in this repository, under src/, evals/ and reviews/.
 
 ## Numbers checked by CI
 
@@ -51,12 +51,12 @@ cite: Firefox 119 | reviews/audit/slice-6.md
 - A pipeline with a checkpoint after each stage and a halt switch, giving the same output as a direct comparison (E7).
 - The page: compare, cost details, approve and export, audit log and add a quote, every number from the engine (E5).
 - Approval by a named reviewer with one or more reasons and an optional note, recorded before it counts; a CSV export and a one-page summary, each recorded before release (E5).
-- Production serves the commit on main, with the security headers checked by the harness and confirmed with curl after each deploy.
+- Production serves the commit on main, with the security headers checked by the harness and confirmed with curl on 2026-12-19; the curl check is repeated by hand after each deploy.
 
 ## Fixed in slice 8
 
 - E2.21: a gap in the price breaks list now abstains instead of crashing the comparison.
-- E2.22: a required field that is inherited or hidden now abstains instead of crashing or being priced without it.
+- E2.22: a required field that is inherited or hidden now abstains instead of crashing or being priced without it. A getter that returns different values on each read can still make a stage throw; see the getter and stage limits under Fingerprints and halts.
 - E2.23: tied quotes are ordered by plain character order, the same in every browser and in Node, instead of by locale rules.
 - E2.24: validation never runs code hidden in an input's text conversion; an incoterm or label that is not text is not used.
 
