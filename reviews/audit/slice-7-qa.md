@@ -40,3 +40,6 @@ Lakshya handed the hand pass to the builder in chat, verbatim: "can you check fo
 | 390 | Remove U2 | QUOTE_REMOVED U2; back to 4 quotes. |
 
 Not covered: opening the file in Excel or Google Sheets (the file was not saved, see above), Safari, Firefox, a screen reader.
+
+## E5.6 timed run (Lakshya, 2026-12-19)
+Lakshya re-timed the loop on the slice 7 approval screen, verbatim: "52 sec, chrome , 19 dec". Recorded in reviews/audit/stranger-loop.json (url assumed to be the local server he was pointed at, http://localhost:5174, since his message names none). The slice 6 record was 90 seconds.

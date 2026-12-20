@@ -58,6 +58,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Slice 1 reliability blocks resolved (Lakshya, "Take both"): B1 intlFreightInsuranceInPrice and nre are in quote currency, converted once with the goods FX; B3 every line carries an inputs list with per-value provenance. B2 (missing memos for E1.11, E1.14) fixed by the builder: 858.15 and 888.94. E1.14 is FCA, not FOB. Recorded in spec section 11.
 - 2026-12-18: Slice 2 checkpoint answers (Lakshya, "1a 2a 3a 4a 5 yes, ideas 1 2 3"): flags as string lists plus flagNotes, engine never reads the clock (rfq.today), refusal-only approve and export, provenance cleanup with E3.4 tightened, stale evals spec lines fixed, new cases E2.11 to E2.15 and E3.8 (E2 floor 10 to 15, E3 floor 7 to 8). Recorded in spec section 11 and evals/CASES.md.
 - 2026-12-18: Slice 2 reliability blocks (Lakshya, "B1a B2 yes B3 yes"): unknown freight key abstains; strict named Refusal checks in E2.4 and E2.10 (stricter case code); whole-day lead time, real calendar dates, bad decision date gives DATE CHECKS SKIPPED. Recorded in spec section 11.
+- 2026-12-19: E5.6 re-timed on the slice 7 page (Lakshya, "52 sec, chrome , 19 dec"), under the 2 minute limit; merge condition C2 met.
 - 2026-12-19: Slice 7 closed: activity audit PASS on re-audit 2; floors raised as approved in answer 5a (E2 18 to 20, E5 9 to 11, E6 10 to 11, baselines the same). Merge waits for Lakshya's E5.6 re-timing.
 - 2026-12-19: Slice 7 hand pass (checkpoint Q5 a) delegated to the builder (Lakshya, "can you check for me"); done at 1280 and 390 px, recorded in reviews/audit/slice-7-qa.md. The timed run E5.6 stays Lakshya's.
 - 2026-12-19: Slice 7 security LOW-5 (Lakshya, "Keep them filled"): the reviewer name and the note stay filled in across runs; reason and acknowledgement ticks and the award choice are cleared on every new run.
@@ -87,7 +88,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Resume PDF in the repo root (Lakshya, "Don't add resume"): never committed, .gitignore not changed. Accepted exception to security slice-1 HIGH-1. Commits stage files by name and the staged list is checked for any .pdf before each commit.
 - 2026-12-18: An internal product term from the call and two call quotes reached the first public commit. History rewritten (Lakshya, "Yes, rewrite"): main moved from e1c890b to 9d2c838 the same day. The old commit is unreferenced but stays fetchable by its SHA on GitHub until GitHub purges it; only GitHub Support can force that.
 
-## Current state (2026-12-19, slice 7 done: activity-auditor PASS on re-audit 2; PR open; merge waits for Lakshya's E5.6 re-timing)
+## Current state (2026-12-19, slice 7 done: activity-auditor PASS on re-audit 2; PR #8 open; E5.6 re-timed at 52 s)
 | Piece | Built | Green |
 | --- | --- | --- |
 | PROJECT_MEMORY.md | yes | n/a |
@@ -103,7 +104,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 | Sent to the sourcing lead | no | no |
 
 ## Open questions (awaiting Lakshya)
-- E5.6: Lakshya re-times the 2-minute run once on the slice 7 page (merge condition C2); optionally saves one CSV and opens it in a spreadsheet.
+- Optional: save one CSV and open it in a spreadsheet (slice 7 hand pass could not answer the browser save dialog).
 
 ## Next steps
 0. Slice 8 (was spec slice 7): LIMITS.md (include security LOW-1 accessor note, the run record keeping the note as typed, audit N9 on the R11 check), pin GitHub Actions to SHAs, stranger check on production. Done at slice 7, kept for history: add your own quote and several reasons plus a note. Reading a submitted PDF is roadmap F2, after Feature 1. Old item: LIMITS.md (add the isWellFormed browser floor, audit N3), production deploy and curl -sI of production headers (security delta LOW-7), pin actions to SHAs (LOW-8).
