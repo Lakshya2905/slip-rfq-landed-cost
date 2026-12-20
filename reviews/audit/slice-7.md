@@ -223,3 +223,107 @@ Credit by name:
 - reliability-architect for L1, L3 (b), R10, R19 and R20, which all turned into real code and tests;
 - security-reviewer for 1,446 probes and LOW-2;
 - the builder for a red run that reproduces exactly at its commit, goldens typed by hand and hashed by node:crypto, a tie-aware hero, and new cases that caught every one of my five behavioral mutations.
+
+## Re-audit (HEAD 70a00a3)
+
+Auditor: activity-auditor, model Opus 5.5 (claude-opus-5-5), 2026-12-19. Branch slice-7, HEAD 70a00a3, range a6826e1..70a00a3 (e955f20, 26f79cf, afde156, e261067, 70a00a3). PRIVATE_NOTES.md was not opened. I edited only this file. My harness runs rewrote evals/results/history.csv and evals/results/latest.json (two new 70a00a3 lines), as the harness always does; I left them modified and did not restore them.
+
+### Verdict: FAIL
+
+One-line reason: F1 to F4 are fixed and proven by my own mutations and runs, but F5 is still open. Checkpoint Q5 (a) gives the hand pass to Lakshya ("is yours again", reviews/checkpoints/slice-7.md:72). The pass on file was done by the builder, it skips the real CSV download and open, and Lakshya has not written a deferral. Redo: Lakshya (the hand pass, or one written line deferring it), with the builder recording his words.
+
+### Harness, run by me this session
+
+`npm run evals`: exit 0, 4.36 s wall (budget 10 s, specs/evals-and-harness.md:25). `npm run evals:strict`: exit 0, 4.36 s. The two tables are identical:
+
+```
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           20/20   20/20     18     18        yes     GREEN
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    11/11   -         9      9         yes     GREEN
+E6   Ledger          11/11   -         10     10        yes     GREEN
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+Cases that reached the pipeline: 45 of 48 (not reached: E2.16, E2.18, E2.20)
+Gate: PASS (0 gating set(s) or case(s) below floor)
+```
+
+All eight harness checks print ok. history.csv got `2026-12-19T22:28:59.687Z,70a00a3,false,...` and `2026-12-19T22:29:04.046Z,70a00a3,true,...`. This matches the builder's reviews/audit/slice-7-evals-green.txt. evals/floors.json is unchanged, so no floor was lowered. C1 (raising the floors) is still to come, as planned.
+
+Frozen checks: `git diff a6826e1..70a00a3 -- evals/` touches only cases.mjs and the two results files.
+- E6.3 gets its two assertions back.
+- E2.19 gets the R11 loop.
+- E5.10 gets the R3 error-view check.
+
+No assertion was removed or loosened, and specs/evals-and-harness.md and evals/CASES.md are untouched.
+
+### F1 to F5, by mechanism
+
+**F1: fixed (afde156).** evals/cases.mjs:668 now runs `assert.equal(L.head(), g.head); assert.equal(L.toJsonl(), g.jsonl);` as code; only the provenance note is a comment. I tested it in a scratch copy of 70a00a3 (git archive into the scratchpad), with two mutations:
+- M1 changed only the JSONL text from evals/ledger-golden.mjs (`jsonl: jsonl + " "`; the head stays the same). E6 went to 10/11 with "x E6.3 ... Expected values to be strictly equal". Only the restored toJsonl assertion can catch this mutation, so that assertion is live.
+- M2 changed only the golden head. E6.3 failed again.
+
+After I restored the file, it was byte-identical to the repo copy (`diff` empty) and E6 was back to 11/11. Both mutations still let the gate PASS, because the E6 floor is 10; that is C1.
+
+**F2: fixed (e261067), on Lakshya's recorded word.**
+- Spec line 210 now reads "U1, U2, ... counting on, never reused; at most 8 added quotes at once, see L2".
+- Spec line 217 states that this is option (b) of the reliability file, shown to him labeled "(a)", and confirmed 2026-12-19 ("Yes, correct both").
+- PROJECT_MEMORY.md:61 logs the correction, and line 62 adds the note to the L2 line.
+- The code matches: MAX_ADDED 8 (public/session.mjs:11) and USER_ID `/^U[1-9][0-9]{0,8}$/`.
+
+I cannot see the chat, so the quote is taken as recorded. Spec edits are a frozen path; this one carries his quoted OK. Small gap (N7 below): F2 also asked for the labeling note in reviews/reliability/slice-7.md, and it is not there.
+
+**F3: fixed (afde156).** reviews/reliability/slice-7.md:280-302 has a response row for every item from R1 to R21. I checked the ones the audit named:
+- R3: in the scratch copy I dropped `data.lists && addPane(data)` from the error branch (public/view.mjs:324). E5.10 failed: "error view must keep the remove buttons". The builder's mutation claim holds.
+- R9: public/app.js:55-59 throws on a missing box. Every FORM_FIELDS key is in FORM_LAYOUT (my node check printed `missing from layout: []`), so the throw cannot fire on a normal page.
+- R11: the loop is in E2.19. In the scratch copy I replaced the text shift with `Number(v) / 100` in both engine copies, and E2.19 failed. Note N9 explains that the exact 0.028 assertion caught this, not the new loop.
+- R18: `grep -nE "t\('[^']*[0-9]" public/view.mjs public/quote-form.mjs` has no hits. The words "eight" and "two hundred" are gone from view.mjs, and the caps render from v(data, 'limits.added') and v(data, 'limits.note'). Those values come from MAX_ADDED and engine.NOTE_MAX (session.mjs:41).
+- R1: quoteHash is computed before room() and the first append in both addQuote and removeQuote (session.mjs:81, 98).
+
+The L1 to L3 rows are still missing from this table (N7). Their substance is recorded in spec section 11 lines 215-218 and in the decisions log, so criterion 4 (every BLOCKED item has a recorded response) is met.
+
+**F4: fixed (afde156) and reviewed (70a00a3).** app.js act() (lines 29-36) deletes every key containing "=" (the reason and ack ticks; keyOf at line 45 builds `name=value+quote`) and the key `award` after any action redraw. A tab switch still keeps them on the same run. This matches R21 ("nothing pre-ticked") and the fix I suggested.
+
+The security-reviewer's delta section (reviews/security/slice-7.md, "Delta review", Sonnet 5.5) covers:
+- the redraw paths;
+- the failed-action path;
+- the BAD_TIME path;
+- restoreTyped not bypassing the engine;
+- formFields;
+- userTag and the limits;
+- a ledger line-count probe for the session.
+
+Its verdict is PASS. LOW-5 and LOW-6 have builder answers. LOW-5 (reviewer name and note kept across runs) is a convenience Lakshya was not asked about (N8). It does not pre-tick or pre-choose anything, and the engine still enforces every rule.
+
+**F5: not closed.**
+- The builder's pass (reviews/audit/slice-7-qa.md) is good work: 12 steps with what was seen, including the F4 tick clearing and the R18 caps.
+- The three screenshots were retaken at 17:26, after 26f79cf. I opened two of them: add-desktop.jpg shows the "Use made-up values only" text and "four synthetic supplier quotes plus any you add"; compare-tie-desktop.jpg shows the "user entered, not synthetic" tag under Typed Copy of A. The screenshot half of F5 is done.
+- The hand pass belongs to Lakshya. Q5 (a), which he approved, says it "is yours again". The builder's file says "Run by the builder" and "Not checked: ... a real CSV download". My F5 asked for Lakshya's pass or his written deferral, and neither is on file (grep over PROJECT_MEMORY.md, the checkpoint and the spec found none).
+
+**E5.6 re-time.** PASS does not depend on it. It remains merge condition C2: stranger-loop.json is still the slice 6 record (Dec 19 04:51) and times the old approval screen.
+
+### House rules, privacy, memory
+
+- Em-dashes: `git ls-files | xargs perl -CSD -ne 'print if /\x{2014}/'` printed nothing. This section has none.
+- Privacy: `python3 /private/tmp/claude-501/s/023414247870/scratchpad/sweep.py` over the 18 changed non-image files printed "private-only terms checked: 8 hits: 0".
+- Untracked files: `git ls-files --error-unmatch` fails for both Lakshya_Jain_Resume_Base_Dec2026.pdf and .claude/launch.json, and neither appears in `git diff main...slice-7 --name-only`. Both are untracked. I did not open the PDF.
+- Memory: the decisions log is updated (PROJECT_MEMORY.md:61-62). The current state still reads "slice 6 done" (line 87), and the harness row still shows the old counts (line 96). As in section 7b, this is due with C1, after PASS.
+
+### Still required (numbered)
+
+1. **F5, Lakshya (blocking).** Do the Q5 (a) hand pass at 1280 and 390 px: add, remove, approve with three codes and a note, and download the real CSV and open it. Or write one line deferring it. The builder then records his words verbatim in reviews/audit/slice-7-qa.md and the decisions log. The builder's own pass can stay as supporting evidence.
+
+Non-blocking:
+- N7, builder: add L1 to L3 rows to the response table in reviews/reliability/slice-7.md, with the "(b) shown as (a)" labeling note that F2 asked for there.
+- N8, builder: ask Lakshya, in the same message as item 1, whether keeping the reviewer name and note across runs (LOW-5) is fine. Record his answer.
+- N9, slice 8: the R11 loop compares `Math.round(got * 1e6)` with the millionths, so it proves agreement with the engine's toM, not exactness. My probe: `Number(t) / 100` gives a different double on 2,760 of the 10,001 two-decimal texts, and the loop flags 0 of them. Exactness is covered today only by the fixed-value assertions in E2.19 (for example 0.028). To make the loop check exactness, compare `got` with `Number(\`${m / M}.${pad6(m % M)}\`)` as well. The reliability review specified the round form, so this is not a builder defect.
+- N10: refusal message texts still spell out the caps: "200" in the BAD_NOTE message (src/engine/index.mjs:495) and "eight" in the ADD_LIMIT refuse (public/session.mjs:78). They are not displayed (refuse() shows a rule only when a field is named), so they are not display numbers. Keep them in sync with NOTE_MAX and MAX_ADDED.
+- C1 and C2 stand as written in section 8.
+
+Credit by name:
+- The builder fixed F1, F3 and F4 cleanly, and every mutation claim I re-ran held: R3, the E6.3 restore, and E2.19.
+- The builder retook all three screenshots after the fixes and wrote an honest "Not checked" list.
+- The security-reviewer's delta review traced every redraw path and backed it with a ledger line-count probe.
+
+What I did not check: real-browser clicking (I read app.js and opened two screenshots; I did not open add-phone-390.jpg), Lakshya's chat answer for F2, production headers.

@@ -91,5 +91,5 @@ Verdict: PASS. No HIGH, no MEDIUM. Two LOW notes.
 Harness, run this session: `npm run evals` gate line: "Gate: PASS (0 gating set(s) or case(s) below floor)". E1 15/15, E2 20/20, E3 8/8, E4 5/5, E5 11/11, E6 11/11, E7 8/8. The run rewrote evals/results/history.csv and evals/results/latest.json (shown as modified in git status); I did not restore them.
 
 ### Builder response to the delta review (2026-12-19)
-- LOW-5 (reviewer name, note and ledger-check text kept by id across runs): not changed. They are free text the person typed for the next approval, approval still needs a click and every engine rule, and nothing is pre-ticked or pre-chosen. Kept as a convenience.
+- LOW-5 (reviewer name, note and ledger-check text kept by id across runs): not changed. They are free text the person typed for the next approval, approval still needs a click and every engine rule, and nothing is pre-ticked or pre-chosen. Kept as a convenience. Lakshya confirmed on 2026-12-19: "Keep them filled".
 - LOW-6 (BAD_NOTE sentence no longer states the cap, the note label does): not changed. The label shows the cap from the engine value next to the box, which is where the person reads it.
