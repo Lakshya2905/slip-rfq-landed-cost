@@ -43,8 +43,10 @@ const money = (c) => `${(c / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '
 const pct = (m) => { const f = String(m % 10000n).padStart(4, '0').replace(/0+$/, ''); return `${m / 10000n}${f ? `.${f}` : ''}%`; };
 // Assumption labels are one of the four values; extra advice such as "verify with broker" becomes a note (spec section 11).
 const ALLOWED = new Set(Object.values(PROVENANCE));
-const defaultLabel = (a) => (ALLOWED.has(a?.provenance) ? a.provenance : String(a?.provenance ?? '').startsWith('default') || a?.provenance == null ? PROVENANCE.DEFAULT : PROVENANCE.USER);
-const adviceNote = (a) => (/verify with broker/.test(String(a?.provenance ?? '')) ? 'verify with broker' : null);
+// A label is read only if it is text, so no caller toString runs (reliability slice-8 P4).
+const label = (a) => (typeof a?.provenance === 'string' ? a.provenance : null);
+const defaultLabel = (a) => (ALLOWED.has(label(a)) ? label(a) : (label(a) ?? '').startsWith('default') || a?.provenance == null ? PROVENANCE.DEFAULT : PROVENANCE.USER);
+const adviceNote = (a) => (/verify with broker/.test(label(a) ?? '') ? 'verify with broker' : null);
 const FREIGHT_KEYS = new Set(['origin', 'main', 'destination']);
 
 // Dates: YYYY-MM-DD that round-trip as a real calendar day, as a whole UTC day number. The engine never reads the clock.
@@ -70,12 +72,24 @@ const RANKABLE = new WeakSet();
  */
 export function validateQuote(quote, rfq, assumptions) {
   if (quote === null || typeof quote !== 'object') return { ok: false, needs: ['quote'], flags: [] };
+  const a = assumptions ?? {};
+  let needs = quoteNeeds(quote, rfq, a);
+  if (needs.length) return { ok: false, needs, flags: [] };
+  let rankable;
+  try { rankable = structuredClone(quote); } catch { return { ok: false, needs: ['quote'], flags: [] }; } // e.g. a function-valued field
+  // P2 (reliability slice-8): an inherited or hidden field is not in the copy that is priced, so check the copy too.
+  needs = quoteNeeds(rankable, rfq, a);
+  if (needs.length) return { ok: false, needs, flags: [] };
+  Object.freeze(rankable); RANKABLE.add(rankable);
+  return { ok: true, quote: rankable };
+}
+
+function quoteNeeds(quote, rfq, a) {
   const needs = [];
   const need = (ok, path) => { if (!ok) needs.push(path); };
   const nonNeg = (x) => isNum(x) && x >= 0 && x <= BIG;
   const pos = (x) => nonNeg(x) && Math.round(x * 1e6) > 0; // above 0 after conversion to millionths
   const posInt = (x) => isInt(x) && x > 0;
-  const a = assumptions ?? {};
 
   need(posInt(rfq?.needQty), 'rfq.needQty');
   if (rfq?.annualQty != null) need(posInt(rfq.annualQty), 'rfq.annualQty');
@@ -83,11 +97,11 @@ export function validateQuote(quote, rfq, assumptions) {
   if (typeof cur !== 'string' || !/^[A-Z]{3}$/.test(cur)) needs.push('currency'); // never echo odd text
   else if (cur !== 'USD' && !(Object.hasOwn(a.fx ?? {}, cur) && pos(a.fx[cur]))) needs.push('currency', `fx.${cur}`);
   const incoterm = quote.incoterm;
-  const known = Object.hasOwn(FREIGHT_NEEDED, incoterm ?? '');
+  const known = typeof incoterm === 'string' && Object.hasOwn(FREIGHT_NEEDED, incoterm); // never convert a caller object (P4)
   need(known, 'incoterm');
   need(MODES.has(quote.mode), 'mode');
   const breaksOk = Array.isArray(quote.priceBreaks) && quote.priceBreaks.length > 0
-    && quote.priceBreaks.every((b) => isInt(b?.minQty) && pos(b?.unitPrice));
+    && Array.from({ length: quote.priceBreaks.length }, (_, i) => quote.priceBreaks[i]).every((b) => isInt(b?.minQty) && pos(b?.unitPrice)); // P1: a hole is undefined, not skipped
   need(breaksOk, 'priceBreaks');
   need(posInt(quote.moq), 'moq');
   need(posInt(quote.packMultiple), 'packMultiple');
@@ -113,11 +127,7 @@ export function validateQuote(quote, rfq, assumptions) {
     if (!c.brk) needs.push('priceBreaks'); // order qty is below every price break
     else if (c.cv < 0n) needs.push('intlFreightInsuranceInPrice'); // customs value below 0
   }
-  if (needs.length) return { ok: false, needs, flags: [] };
-  let rankable;
-  try { rankable = Object.freeze(structuredClone(quote)); } catch { return { ok: false, needs: ['quote'], flags: [] }; } // e.g. a function-valued field
-  RANKABLE.add(rankable);
-  return { ok: true, quote: rankable };
+  return needs;
 }
 
 // All the math for one complete quote, as BigInt cents. Internal: callers outside go through validateQuote.
@@ -314,7 +324,7 @@ function rankStage(s) {
   const sticker = rankBy(valid, (x, y) => sign(x.c.upM * y.c.fxM - y.c.upM * x.c.fxM));
   const ranked = valid
     .map(({ id, c }) => ({ id, unitLanded: dollars4(c.unit), unitSticker: dollars4(c.sticker), landedRank: landed.get(id), stickerRank: sticker.get(id) }))
-    .sort((x, y) => x.landedRank - y.landedRank || x.id.localeCompare(y.id));
+    .sort((x, y) => x.landedRank - y.landedRank || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)); // code-unit order, the same in every runtime (P3)
   const rfqFlags = [], rfqNotes = {};
   if (ranked.length === 1) { rfqFlags.push('SINGLE VALID QUOTE'); rfqNotes['SINGLE VALID QUOTE'] = 'Only one quote ranks, so there is no real comparison.'; }
   if (ranked.length === 0) { rfqFlags.push('NO VALID QUOTE'); rfqNotes['NO VALID QUOTE'] = 'No quote has every required input.'; }

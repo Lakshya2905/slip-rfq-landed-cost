@@ -82,7 +82,8 @@ Data generator knows the true answer it plants.
 4. Pipeline stages with a ledger checkpoint per stage and a halt switch; eval scores identical through the direct path and the pipeline.
 5. Review surface in Slip's look: worst-confidence quotes first, flags grouped by cause, line-item waterfall, sticker vs landed rank, banner, roadmap panel.
 6. Human approval (named reviewer, reason code, overrides recorded) and exits by contract (CSV for a NetSuite import, printable summary, dry-run preview, every emitted row re-verified). E5 green.
-7. LIMITS.md published and tested in CI, demo-live deploy, served commit matches main, stranger check in incognito, next red metric chosen.
+7. Add your own quote through a form, and several approval reasons plus a note (renumbered, see section 11 slice 7).
+8. docs/LIMITS.md published and tested in CI (set E8), GitHub Actions pinned to commit SHAs, old bugs P1 to P4 fixed, demo-live deploy, served commit matches main, stranger check in incognito, next red metric E5.12 written red (section 11 slice 8 rules).
 
 ## 10. Security and data rules
 No real Slip, supplier or price data. No secrets in the repo. Static site, no backend, no tracking scripts, no external calls at runtime. No Slip logo or trademark use implying endorsement.
@@ -151,7 +152,7 @@ Slice 2 rules, approved by Lakshya on 2026-12-18 (reviews/checkpoints/slice-2.md
 | 10 Storage as governance | Append-only, hash-chained ledger; nothing changes without an event; conflicts show both values (for example DDP quote with a duty value entered) | 3 |
 | 11 Exits by contract | Declared export shapes, dry-run separate from download, rows re-verified against the approved record | 6 |
 | 12 LLM last | Not in Feature 1. Feature 2 (quote email reading) must freeze its own hallucination trap red before it ships | n/a |
-| 13 Deploy and limits | Demo-live per D1, LIMITS.md tested in CI, next red metric named | 7 |
+| 13 Deploy and limits | Demo-live per D1, LIMITS.md tested in CI, next red metric named | 8 |
 
 Structural safety (made unreachable, not forbidden):
 - A quote with a missing required input cannot be built as a RankableQuote type, so the ranker cannot receive it.
