@@ -1,0 +1,49 @@
+
+Eval harness 
+
+Decision date: 2026-12-21 (from data/seed.json)
+Harness check: ok every case belongs to a set in evals/floors.json
+Harness check: ok public/engine/index.js and public/seed.js equal src/engine and data/seed.json (run node scripts/stage-public.mjs)
+Harness check: ok gatingCases name real cases of their set, only on a set with gating false
+Harness check: ok vercel.json sets the slice 6 security headers, serve.mjs uses them, index.html has no inline script or style
+Harness check: ok evals/exact.mjs selfTest against the E1 hand calcs
+Harness check: ok data/answer-key.json matches the E1 literals in evals/cases.mjs
+Harness check: ok every E1 to E4 case gives the same result on both paths
+Harness check: ok pipeline output equals compare() output byte for byte
+
+Set  Name            Direct  Pipeline  Floor  Baseline  Gating  Status
+E1   Golden math     15/15   15/15     15     15        yes     GREEN
+E2   Traps           14/20   14/20     18     18        yes     RED
+E3   Properties      8/8     8/8       8      8         yes     GREEN
+E4   Ranking         5/5     5/5       5      5         yes     GREEN
+E5   UI and exits    2/11    -         9      9         yes     RED
+E6   Ledger          6/11    -         10     10        yes     RED
+E7   Pipeline        8/8     -         8      8         yes     GREEN
+
+Cases that reached the pipeline: 44 of 48 (not reached: E2.16, E2.18, E2.19, E2.20)
+
+Failing cases (20):
+  x E2.4 Expired quote: EXPIRED flag and export blocked until acknowledged The validation function is expected to return "true". Received false
+  x E2.16 Approval decision checks: acknowledged list shape, name rule, override reason, skipped date checks The validation function is expected to return "true". Received false
+  x E2.17 Approval needs the latest recorded run of these exact inputs The validation function is expected to return "true". Received false
+  x E2.18 A refused append writes nothing and returns nothing The validation function is expected to return "true". Received false
+  x E5.2 Every page number matches engine output public/view.mjs, scenarios.mjs or format.mjs is missing
+  x E5.3 Export disabled before approval, enabled after public/session.mjs or the page modules are missing
+  x E5.4 CSV escapes = + - @ cells reason code must be one of the listed codes
+  x E5.5 Audit log shows edits with old and new value, and the approval public/session.mjs or the page modules are missing
+  x E5.7 Ledger download and check panel public/session.mjs or the page modules are missing
+  x E5.8 Phone card layout reuses the comparison cells page modules are missing
+  x E5.9 One plain summary sentence per run, from the engine page modules are missing
+  x E6.3 Fixed log matches the independent golden head and text payload does not match the APPROVAL fields
+  x E6.5 Entries are frozen; the ledger has no update or delete payload does not match the APPROVAL fields
+  x E6.6 Bad appends are refused with a code and leave the ledger unchanged payload does not match the APPROVAL fields
+  x E6.7 Privacy: only the reviewer name and the note as free text, no extra fields The validation function is expected to return "true". Received false
+  x E2.19 Quote form: blank is blank, strict numbers, refusals name the field and never echo e.parseQuoteForm is not a function
+  x E2.20 Approval with several reasons and a note: list shape, note rule, OTHER needs a note Missing expected exception.
+  x E5.10 Add and remove a quote on the page: logged, atomic, ids never reused, approval cleared public/session.mjs or the page modules are missing
+  x E5.11 Several reasons and a note reach the page, the CSV and the summary public/session.mjs or the page modules are missing
+  x E6.11 QUOTE_ADDED, QUOTE_REMOVED and the new APPROVAL and OVERRIDE payloads are closed The validation function is expected to return "true". Received false
+
+Gate: FAIL (3 gating set(s) or case(s) below floor)
+
+EXIT=1

@@ -326,6 +326,108 @@ function rankStage(s) {
   return out;
 }
 
+// ---------- Slice 7: a quote typed into a form (spec section 11, slice 7 rules; reliability slice-7 item 4) ----------
+/** Currencies the form offers (spec section 11, slice 7). */
+export const CURRENCIES = Object.freeze(['USD', 'CNY', 'EUR', 'MXN', 'TWD', 'JPY', 'KRW', 'CAD']);
+/** Incoterms and modes the engine knows, for the form's lists. */
+export const INCOTERMS = Object.freeze(Object.keys(FREIGHT_NEEDED));
+export const QUOTE_MODES = Object.freeze([...MODES]);
+const PRICE_ROWS = ['1', '2', '3', '4'];
+/** The form's closed field list, in order. Every field is text except usmcaQualifies (a tick). */
+export const FORM_FIELDS = Object.freeze(['supplier', 'currency', 'incoterm', 'mode', ...PRICE_ROWS.flatMap((r) => [`minQty${r}`, `unitPrice${r}`]),
+  'moq', 'packMultiple', 'leadTimeDays', 'transitDays', 'freightOrigin', 'freightMain', 'freightDestination', 'dutyMfnPct', 'dutyAdditionalPct', 'usmcaQualifies',
+  'intlFreightInsuranceInPrice', 'nre', 'nreAmortizationQty', 'depositPct', 'daysPaidEarly', 'validUntil', 'fxRate']);
+// Fixed sentences per rule; a refusal names the field (from FORM_FIELDS) and the rule, never the typed text.
+const FORM_RULES = {
+  'not-a-form': 'the form must be a plain object', 'unknown-field': 'the form has a field that is not on the list', 'missing-field': 'a form field is missing',
+  'not-text': 'must be text', 'required': 'is required', 'name': 'must be 1 to 120 visible characters with no tab, line break, control character, or space at the start or end',
+  'whole-number': 'must be a whole number such as 40, with no sign, spaces, commas or leading zeros', 'above-zero': 'must be above 0',
+  'decimal': 'must be a plain decimal such as 9.75, with no sign, spaces, commas or currency symbol, and not too many decimal places',
+  'percent': 'must be a percent such as 3.5 (at most four decimal places), with no % sign', 'too-large': 'is too large', 'deposit': 'cannot be above one hundred percent',
+  'not-on-list': 'must be one of the listed values', 'date': 'must be a real date written YYYY-MM-DD', 'not-a-tick': 'must be ticked or not ticked',
+  'repeated-min-qty': 'repeats the minimum quantity of another price row', 'fx-needed': 'is needed: this currency has no rate yet (units of the currency per US dollar)',
+  'fx-not-asked': 'must be left blank: this currency already has a rate, or is the US dollar',
+};
+const formErr = (code, field, rule) => { const r = new Refusal(code, `${field ?? 'form'}: ${FORM_RULES[rule]}`); r.field = field; r.rule = rule; return r; };
+const BIG_N = 1_000_000_000n;
+
+/**
+ * Parse the add-a-quote form (spec section 11, slice 7). fields has exactly FORM_FIELDS; options = { fx } (the current rates).
+ * Blank text is null, never 0. Returns frozen { quote (the seed quote shape, no id), fx: null or { code, rate } } or throws a Refusal
+ * (BAD_FORM, FX_REQUIRED or FX_NOT_ASKED) with .field and .rule.
+ */
+export function parseQuoteForm(fields, options) {
+  if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) throw formErr('BAD_FORM', null, 'not-a-form');
+  let keys, rates;
+  try {
+    if (!plainProto(fields)) throw formErr('BAD_FORM', null, 'not-a-form');
+    keys = Reflect.ownKeys(fields);
+    rates = options !== null && typeof options === 'object' ? readData(options, 'fx') : { ok: false };
+  } catch (err) { if (err instanceof Refusal) throw err; throw formErr('BAD_FORM', null, 'not-a-form'); }
+  if (keys.some((k) => typeof k !== 'string' || !FORM_FIELDS.includes(k))) throw formErr('BAD_FORM', null, 'unknown-field');
+  const f = {};
+  for (const k of FORM_FIELDS) {
+    const r = readData(fields, k);
+    if (!r.ok) throw formErr('BAD_FORM', k, 'missing-field');
+    if (k === 'usmcaQualifies' ? typeof r.value !== 'boolean' : typeof r.value !== 'string' || !r.value.isWellFormed()) throw formErr('BAD_FORM', k, k === 'usmcaQualifies' ? 'not-a-tick' : 'not-text');
+    f[k] = r.value;
+  }
+  const whole = (k, min = 0n) => {
+    const v = f[k]; if (v === '') return null;
+    if (!/^(0|[1-9][0-9]*)$/.test(v)) throw formErr('BAD_FORM', k, 'whole-number');
+    const n = BigInt(v); if (n > BIG_N) throw formErr('BAD_FORM', k, 'too-large'); if (n < min) throw formErr('BAD_FORM', k, 'above-zero');
+    return Number(v);
+  };
+  const dec = (k, places, positive) => {
+    const v = f[k]; if (v === '') return null;
+    const m = new RegExp(`^(0|[1-9][0-9]*)(?:\\.([0-9]{1,${places}}))?$`).exec(v);
+    if (!m) throw formErr('BAD_FORM', k, 'decimal');
+    const n = BigInt(m[1] + (m[2] ?? '').padEnd(places, '0')), scale = 10n ** BigInt(places);
+    if (n > BIG_N * scale) throw formErr('BAD_FORM', k, 'too-large');
+    if (positive && n === 0n) throw formErr('BAD_FORM', k, 'above-zero');
+    return Number(v); // a plain decimal text is read once; no arithmetic on it here
+  };
+  // Percent to a fraction by moving the decimal point in the text (no float division): n is the value in millionths.
+  const pctOf = (k, maxN) => {
+    const v = f[k]; if (v === '') return null;
+    const m = /^(0|[1-9][0-9]*)(?:\.([0-9]{1,4}))?$/.exec(v);
+    if (!m) throw formErr('BAD_FORM', k, 'percent');
+    const n = BigInt(m[1] + (m[2] ?? '').padEnd(4, '0'));
+    if (n > maxN) throw formErr('BAD_FORM', k, maxN === 1_000_000n ? 'deposit' : 'too-large');
+    return Number(`${n / M}.${String(n % M).padStart(6, '0')}`);
+  };
+  const pick = (k, list) => { const v = f[k]; if (v === '') return null; if (!list.includes(v)) throw formErr('BAD_FORM', k, 'not-on-list'); return v; };
+  if (f.supplier === '') throw formErr('BAD_FORM', 'supplier', 'required');
+  if (!nameOk(120)(f.supplier)) throw formErr('BAD_FORM', 'supplier', 'name');
+  const currency = pick('currency', CURRENCIES), incoterm = pick('incoterm', INCOTERMS), mode = pick('mode', QUOTE_MODES);
+  const priceBreaks = [];
+  for (const r of PRICE_ROWS) {
+    const minQty = whole(`minQty${r}`), unitPrice = dec(`unitPrice${r}`, 6, true);
+    if (f[`minQty${r}`] === '' && f[`unitPrice${r}`] === '') continue; // a fully blank row is not a row
+    if (minQty !== null && priceBreaks.some((b) => b.minQty === minQty)) throw formErr('BAD_FORM', `minQty${r}`, 'repeated-min-qty');
+    priceBreaks.push({ minQty, unitPrice });
+  }
+  const moq = whole('moq', 1n), packMultiple = whole('packMultiple', 1n), leadTimeDays = whole('leadTimeDays'), transitDays = whole('transitDays');
+  const freight = { origin: dec('freightOrigin', 2, false), main: dec('freightMain', 2, false), destination: dec('freightDestination', 2, false) }; // USD cents (Lakshya L3 b)
+  const mfn = pctOf('dutyMfnPct', BIG_N * M), additional = pctOf('dutyAdditionalPct', BIG_N * M);
+  const quote = {
+    supplier: f.supplier, currency, incoterm, mode, priceBreaks, moq, packMultiple, leadTimeDays, transitDays, freight,
+    dutyRate: mfn === null && additional === null ? null : { mfn, additional }, // both blank is no duty rate, so DDP and USMCA get no false INPUT CONFLICT
+    usmcaQualifies: f.usmcaQualifies, intlFreightInsuranceInPrice: dec('intlFreightInsuranceInPrice', 6, false), nre: dec('nre', 6, false),
+    nreAmortizationQty: whole('nreAmortizationQty', 1n), depositPct: pctOf('depositPct', M), daysPaidEarly: whole('daysPaidEarly'),
+    validUntil: f.validUntil === '' ? null : dayNumber(f.validUntil) === null ? (() => { throw formErr('BAD_FORM', 'validUntil', 'date'); })() : f.validUntil,
+  };
+  // FX (spec section 11, slice 7): a currency with no rate needs one; a rated currency or USD must leave it blank. Never guessed, never overwritten.
+  const table = rates.ok && rates.value !== null && typeof rates.value === 'object' ? rates.value : {};
+  let rated = false; try { const d = readData(table, currency ?? ''); rated = d.ok && isNum(d.value) && d.value > 0; } catch { rated = false; }
+  let fx = null;
+  if (currency !== null && currency !== 'USD' && !rated) {
+    if (f.fxRate === '') throw formErr('FX_REQUIRED', 'fxRate', 'fx-needed');
+    fx = { code: currency, rate: dec('fxRate', 6, true) };
+  } else if (f.fxRate !== '') throw formErr('FX_NOT_ASKED', 'fxRate', 'fx-not-asked');
+  return deepFreeze({ quote, fx });
+}
+
 // ---------- Slice 6: approval, exports and the run summary (spec section 11, slice 6 rules; reliability slice-6 items 1 to 3) ----------
 /** Reason codes an approval may carry (spec section 11, slice 6). */
 export const REASON_CODES = Object.freeze(['LOWEST_LANDED', 'SUPPLIER_RELIABILITY', 'LEAD_TIME', 'QUALITY_OR_FIT', 'EXISTING_RELATIONSHIP', 'DUAL_SOURCE', 'OTHER']);
@@ -333,10 +435,14 @@ export const REASON_CODES = Object.freeze(['LOWEST_LANDED', 'SUPPLIER_RELIABILIT
 export const EXPORT_COLUMNS = Object.freeze(['rfq_id', 'quote_id', 'supplier_name', 'award', 'landed_rank', 'sticker_rank', 'incoterm', 'currency', 'order_qty',
   'sticker_unit_price_usd', 'landed_unit_cost_usd', 'total_landed_usd', 'goods_usd', 'freight_usd', 'insurance_usd', 'duty_usd', 'mpf_usd', 'hmf_usd',
   'broker_fee_usd', 'tooling_nre_usd', 'payment_terms_usd', 'in_transit_carrying_usd', 'excess_moq_memo_usd', 'flags', 'rfq_flags', 'decision_date',
-  'approved_by', 'reason_code', 'override', 'approved_at', 'ledger_head', 'data_label']);
+  'approved_by', 'reason_codes', 'approval_note', 'override', 'approved_at', 'ledger_head', 'data_label']);
 const LINE_COLUMNS = [['goods_usd', 'Goods'], ['freight_usd', 'Freight'], ['insurance_usd', 'Insurance'], ['duty_usd', 'Duty'], ['mpf_usd', 'MPF'], ['hmf_usd', 'HMF'],
   ['broker_fee_usd', 'Broker fee'], ['tooling_nre_usd', 'Tooling / NRE'], ['payment_terms_usd', 'Payment terms'], ['in_transit_carrying_usd', 'In-transit carrying']];
 const AFTER_RUN = new Set(['FLAG_ACKNOWLEDGED', 'OVERRIDE', 'APPROVAL', 'EXPORT']);
+export const NOTE_MAX = 200; // characters in an approval note (spec section 11, slice 7)
+const DECISION_KEYS = ['reviewer', 'reasonCodes', 'note', 'awardQuoteId', 'acknowledgedFlags'];
+// Quotes added through the form get session ids U1, U2, ... (spec section 11, slice 7, Lakshya L2a); the CSV labels them USER ENTERED (L1a).
+const USER_ID = /^U[1-9][0-9]{0,8}$/;
 const flagTotal = (out) => Object.keys(out.flags).reduce((n, k) => n + out.flags[k].length, 0);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -370,7 +476,7 @@ const checkAt = (ledger, at) => {
 
 /**
  * Human approval, recorded before it counts (spec section 11, slice 6 rules).
- * decision = { reviewer, reasonCode, awardQuoteId, acknowledgedFlags: string[] }
+ * decision = { reviewer, reasonCodes: string[] (1 to 7 listed codes), note ('' or one line of up to 200 characters), awardQuoteId, acknowledgedFlags: string[] }
  * options = { ledger, at, inputs: { rfq, quotes, assumptions } }: the ledger holding this comparison's latest run and the inputs that run used.
  * Appends FLAG_ACKNOWLEDGED (one per acknowledged flag), OVERRIDE (when the award is not landed rank 1), then APPROVAL, or nothing.
  * Returns a frozen, branded approved record; only this record can be exported.
@@ -378,10 +484,16 @@ const checkAt = (ledger, at) => {
 export function approve(comparison, decision, options) {
   if (!COMPARISONS.has(comparison)) throw new Refusal('NOT_A_COMPARISON', 'approve needs the output of compare()');
   if (decision === null || typeof decision !== 'object') throw new Refusal('BAD_DECISION', 'decision must be an object');
-  const { reviewer, reasonCode, awardQuoteId, acknowledgedFlags } = decision;
+  let dKeys; try { dKeys = Reflect.ownKeys(decision); } catch { throw new Refusal('BAD_DECISION', 'decision could not be read'); }
+  if (dKeys.some((k) => !DECISION_KEYS.includes(k))) throw new Refusal('BAD_DECISION', 'decision has a field that is not allowed'); // the old reasonCode key too (reliability slice-7 R7)
+  const { reviewer, reasonCodes, note, awardQuoteId, acknowledgedFlags } = decision;
   if (typeof reviewer !== 'string' || !/[\p{L}\p{N}]/u.test(reviewer)) throw new Refusal('MISSING_REVIEWER', 'a reviewer name is required');
   if (!T.reviewer(reviewer)) throw new Refusal('BAD_REVIEWER', 'the reviewer name has a character that is not allowed, a leading or trailing space, or is over 80 characters');
-  if (typeof reasonCode !== 'string' || !/^[A-Z_]{1,40}$/.test(reasonCode) || !REASON_CODES.includes(reasonCode)) throw new Refusal('BAD_REASON_CODE', 'reason code must be one of the listed codes');
+  const codes = plainList(reasonCodes);
+  if (!codes || codes.length < 1 || codes.length > REASON_CODES.length || !codes.every((c) => REASON_CODES.includes(c))) throw new Refusal('BAD_REASON_CODE', 'tick 1 to 7 of the listed reasons, each once');
+  const reasons = REASON_CODES.filter((c) => codes.includes(c)); // one set, one order
+  if (typeof note !== 'string' || (note !== '' && !nameOk(NOTE_MAX)(note))) throw new Refusal('BAD_NOTE', `the note must be one line of up to ${NOTE_MAX} characters with no tab, control character, or space at the start or end`);
+  if (note === '' && reasons.includes('OTHER')) throw new Refusal('NOTE_REQUIRED', 'reason OTHER needs a note');
   const award = comparison.ranked.find((x) => x.id === awardQuoteId);
   if (!award) throw new Refusal('AWARD_NOT_RANKED', 'the awarded quote must be ranked');
   const carried = comparison.flags[awardQuoteId];
@@ -389,7 +501,7 @@ export function approve(comparison, decision, options) {
   if (!acked || !acked.every((f) => FLAG_NAMES.has(f) && carried.includes(f))) throw new Refusal('BAD_DECISION', 'acknowledgedFlags must be a plain list of flags the awarded quote carries');
   if (carried.includes('EXPIRED') && !acked.includes('EXPIRED')) throw new Refusal('UNACKNOWLEDGED_FLAG', 'the awarded quote is EXPIRED; acknowledge it first');
   const override = award.landedRank !== 1;
-  if (override && reasonCode === 'LOWEST_LANDED') throw new Refusal('OVERRIDE_REASON', 'the awarded quote is not landed rank 1, so the reason cannot be LOWEST_LANDED');
+  if (override && reasons.includes('LOWEST_LANDED')) throw new Refusal('OVERRIDE_REASON', 'the awarded quote is not landed rank 1, so LOWEST_LANDED cannot be a reason');
   if (comparison.flags._rfq.includes('DATE CHECKS SKIPPED')) throw new Refusal('DATE_CHECKS_SKIPPED', 'expiry was never checked because the decision date is missing; fix the date first');
   const [ledger, at, inputs] = readOpts(options, ['ledger', 'at', 'inputs'], 'approve');
   if (!LEDGERS.has(ledger)) throw new Refusal('NOT_A_LEDGER', 'approve needs the ledger from createLedger() that recorded the run');
@@ -421,14 +533,14 @@ export function approve(comparison, decision, options) {
   const ackOrdered = carried.filter((f) => acked.includes(f));
   const events = [
     ...ackOrdered.map((flag) => ['FLAG_ACKNOWLEDGED', { quoteId: awardQuoteId, flag }]),
-    ...(override ? [['OVERRIDE', { quoteId: awardQuoteId, field: 'award', old: comparison.ranked[0].id, new: awardQuoteId, reasonCode }]] : []),
-    ['APPROVAL', { reviewer, reasonCode, awardQuoteId, acknowledgedFlags: ackOrdered, outputHash }],
+    ...(override ? [['OVERRIDE', { quoteId: awardQuoteId, field: 'award', old: comparison.ranked[0].id, new: awardQuoteId, reasonCodes: reasons }]] : []),
+    ['APPROVAL', { reviewer, reasonCodes: reasons, note, awardQuoteId, acknowledgedFlags: ackOrdered, outputHash }],
   ];
   if (list.length + events.length > LEDGER_MAX) throw new Refusal('LEDGER_FULL', `the ledger holds at most ${LEDGER_MAX} events`);
   if (events.some(([type, p]) => !cleanPayload(type, p))) throw new Refusal('BAD_PAYLOAD', 'an approval event did not pass the ledger check');
   let last;
   for (const [type, p] of events) last = ledger.append(type, p, at);
-  const out = deepFreeze({ comparison, reviewer, reasonCode, awardQuoteId, acknowledgedFlags: ackOrdered, override, approvalSeq: last.seq, approvalHash: last.hash,
+  const out = deepFreeze({ comparison, reviewer, reasonCodes: reasons, note, awardQuoteId, acknowledgedFlags: ackOrdered, override, approvalSeq: last.seq, approvalHash: last.hash,
     approvedAt: at, outputHash, inputsHash: run.payload.inputsHash, snapshot: { ...snap, quotes: Object.freeze(snap.quotes) } });
   APPROVED.add(out);
   return out;
@@ -496,8 +608,9 @@ export function exportCsv(approved, options) {
       ...Object.fromEntries(LINE_COLUMNS.map(([col, name]) => [col, line(name)])),
       excess_moq_memo_usd: memo === null ? csvText('NEEDS INPUT') : csvCents(memo),
       flags: csvText(c.flags[r.id].join('; ')), rfq_flags: csvText(c.flags._rfq.join('; ')), decision_date: csvText(sn.decisionDate),
-      approved_by: csvText(approved.reviewer), reason_code: csvText(approved.reasonCode), override: csvText(approved.override ? 'YES' : 'NO'),
-      approved_at: csvText(approved.approvedAt), ledger_head: csvText(approved.approvalHash), data_label: csvText('SYNTHETIC'),
+      approved_by: csvText(approved.reviewer), reason_codes: csvText(approved.reasonCodes.join('; ')), approval_note: csvText(approved.note),
+      override: csvText(approved.override ? 'YES' : 'NO'), approved_at: csvText(approved.approvedAt), ledger_head: csvText(approved.approvalHash),
+      data_label: csvText(USER_ID.test(r.id) ? 'USER ENTERED' : 'SYNTHETIC'),
     };
     rows.push(EXPORT_COLUMNS.map((k) => cell[k]));
   }
@@ -515,10 +628,12 @@ export function exportSummary(approved, options) {
     'SYNTHETIC DATA. Concept prototype, not built by or for Slip Robotics. Rates illustrative, verify with your customs broker.',
     `RFQ ${sn.rfqId}, decision date ${sn.decisionDate}.`,
     s.sentence,
-    ...c.ranked.map((r) => `Landed rank ${r.landedRank}: ${r.id}, ${sn.quotes[r.id].supplier}. Landed $${csvUnit(r.unitLanded)} per unit, total $${money(BigInt(c.results[r.id].totalLanded))}. Sticker rank ${r.stickerRank}. Flags: ${c.flags[r.id].join('; ') || 'none'}.`),
+    ...(c.ranked.some((r) => USER_ID.test(r.id)) ? ['Quotes with ids starting U were typed into the form by a user and are not synthetic seed data.'] : []),
+    ...c.ranked.map((r) => `Landed rank ${r.landedRank}: ${r.id}, ${sn.quotes[r.id].supplier}${USER_ID.test(r.id) ? ' (user entered)' : ''}. Landed $${csvUnit(r.unitLanded)} per unit, total $${money(BigInt(c.results[r.id].totalLanded))}. Sticker rank ${r.stickerRank}. Flags: ${c.flags[r.id].join('; ') || 'none'}.`),
     ...c.abstained.map((a) => `Not ranked: ${a.id ?? 'a quote with no id'}, needs ${a.needs.join(', ')}.`),
     ...(c.flags._rfq.length ? [`Whole RFQ flags: ${c.flags._rfq.join('; ')}.`] : []),
-    `Awarded: ${approved.awardQuoteId}. Override of landed rank: ${approved.override ? 'yes' : 'no'}. Reason: ${approved.reasonCode}. Acknowledged flags: ${approved.acknowledgedFlags.join('; ') || 'none'}.`,
+    `Awarded: ${approved.awardQuoteId}. Override of landed rank: ${approved.override ? 'yes' : 'no'}. Reasons: ${approved.reasonCodes.join('; ')}. Acknowledged flags: ${approved.acknowledgedFlags.join('; ') || 'none'}.`,
+    ...(approved.note ? [`Note: ${approved.note}`] : []),
     `Approved by ${approved.reviewer} at ${approved.approvedAt} (time reported by the browser).`,
     `Approval event hash: ${approved.approvalHash}.`,
   ];
@@ -612,20 +727,25 @@ const T = {
 };
 T.scalar = (v) => v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v) && !Object.is(v, -0)) || T.text120(v);
 const oneOf = (...xs) => (v) => xs.includes(v);
-const list = (t, max) => ({ list: t, max });
+const list = (t, max, min = 0, order = null) => ({ list: t, max, min, order }); // order: items must follow this list's order
+const sessionId = (v) => typeof v === 'string' && USER_ID.test(v);
 /** Pipeline stage names, in run order (spec section 11, slice 4 rules). review and export arrive at slices 5 and 6. */
 export const STAGES = Object.freeze(['ingest', 'validate', 'cost', 'rank']);
 const SCHEMAS = Object.assign(Object.create(null), {
   INPUT_EDITED: { scope: oneOf('quote', 'rfq', 'assumption'), target: (v, p) => (p.scope === 'quote' ? T.id(v) : v === null), field: T.path, old: T.scalar, new: T.scalar },
   COMPARE_RUN: { inputsHash: T.hash64, outputHash: T.hash64, rankedIds: list(T.id, 1000), flagCount: T.count },
   FLAG_ACKNOWLEDGED: { quoteId: T.id, flag: T.flagName },
-  APPROVAL: { reviewer: T.reviewer, reasonCode: (v) => REASON_CODES.includes(v), awardQuoteId: T.id, acknowledgedFlags: list(T.flagName, 9), outputHash: T.hash64 },
+  APPROVAL: { reviewer: T.reviewer, reasonCodes: list((v) => REASON_CODES.includes(v), 7, 1, REASON_CODES), note: (v, p) => (v === '' ? !p.reasonCodes.includes('OTHER') : nameOk(NOTE_MAX)(v)),
+    awardQuoteId: T.id, acknowledgedFlags: list(T.flagName, 9), outputHash: T.hash64 },
   EXPORT: { format: oneOf('csv', 'summary', 'dry-run'), approvalSeq: (v) => T.count(v) && v < 10_000, rowCount: T.count, fileHash: T.hash64 },
-  OVERRIDE: { quoteId: T.id, field: T.path, old: T.scalar, new: T.scalar, reasonCode: T.reasonCode },
+  OVERRIDE: { quoteId: T.id, field: T.path, old: T.scalar, new: T.scalar, reasonCodes: list(T.reasonCode, 7, 1) },
+  QUOTE_ADDED: { quoteId: sessionId, quoteHash: T.hash64 },
+  QUOTE_REMOVED: { quoteId: sessionId, quoteHash: T.hash64 },
   STAGE_CHECKPOINT: { stage: oneOf(...STAGES), inHash: T.hash64, outHash: T.hash64 },
   HALTED: { stage: oneOf(...STAGES), reasonCode: T.reasonCode },
 });
-const LEDGER_MAX = 10_000, LINE_MAX = 65_536, ZERO_HASH = '0'.repeat(64), FORMAT_V = 1;
+export const LEDGER_MAX = 10_000; // events per ledger; the page checks free slots before a multi-event step
+const LINE_MAX = 65_536, ZERO_HASH = '0'.repeat(64), FORMAT_V = 1;
 const ENTRY_KEYS = ['at', 'hash', 'payload', 'prev', 'seq', 'type', 'v'];
 
 // Read a value once through its descriptor (getters never run). Returns { ok, value }.
@@ -642,12 +762,13 @@ function cleanPayload(type, payload) {
     const out = {};
     for (const k of want) {
       const rule = schema[k], v = raw[k];
-      if (typeof rule === 'function') { if (!rule(v, raw)) return null; out[k] = v; continue; }
-      if (!Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype || v.length > rule.max) return null;
+      if (typeof rule === 'function') { if (!rule(v, out)) return null; out[k] = v; continue; } // rules see the cleaned fields so far (reliability slice-7 R6)
+      if (!Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype || v.length > rule.max || v.length < rule.min) return null;
       if (Reflect.ownKeys(v).length !== v.length + 1) return null;
       const items = [];
       for (let i = 0; i < v.length; i++) { const r = readData(v, i); if (!r.ok || !rule.list(r.value)) return null; items.push(r.value); }
       if (new Set(items).size !== items.length) return null;
+      if (rule.order && items.some((x, i) => i > 0 && rule.order.indexOf(x) <= rule.order.indexOf(items[i - 1]))) return null;
       out[k] = Object.freeze(items);
     }
     return Object.freeze(out);

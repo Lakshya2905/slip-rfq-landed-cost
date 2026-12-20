@@ -11,7 +11,7 @@ import { exactLanded } from './exact.mjs';
 import { readdirSync } from 'node:fs';
 // Page modules (slice 5). Missing modules make E5.2 fail, never the whole harness.
 const SESSION = await import('../public/session.mjs').catch(() => null);
-const PAGE = await Promise.all(['view', 'scenarios', 'format'].map((n) => import(`../public/${n}.mjs`))).then((ms) => Object.assign({}, ...ms)).catch(() => null);
+const PAGE = await Promise.all(['view', 'scenarios', 'format', 'quote-form'].map((n) => import(`../public/${n}.mjs`))).then((ms) => Object.assign({}, ...ms)).catch(() => null);
 
 const todo = (what) => () => { throw new Error(`TODO: ${what}`); };
 const clone = (x) => structuredClone(x);
@@ -52,9 +52,11 @@ const VALID = {
   INPUT_EDITED: () => edit(0),
   COMPARE_RUN: () => ({ inputsHash: 'cd'.repeat(32), outputHash: 'ef'.repeat(32), rankedIds: ['B', 'C', 'A', 'D'], flagCount: 3 }),
   FLAG_ACKNOWLEDGED: () => ({ quoteId: 'A', flag: 'FX EXPOSURE' }),
-  APPROVAL: () => ({ reviewer: 'Test Reviewer', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: ['EXPIRED'], outputHash: 'ab'.repeat(32) }),
+  APPROVAL: () => ({ reviewer: 'Test Reviewer', reasonCodes: ['LOWEST_LANDED'], note: '', awardQuoteId: 'B', acknowledgedFlags: ['EXPIRED'], outputHash: 'ab'.repeat(32) }),
   EXPORT: () => ({ format: 'csv', approvalSeq: 0, rowCount: 4, fileHash: '12'.repeat(32) }),
-  OVERRIDE: () => ({ quoteId: 'A', field: 'freight.main', old: 3150, new: 3300, reasonCode: 'SUPPLIER_CONFIRMED' }),
+  OVERRIDE: () => ({ quoteId: 'A', field: 'freight.main', old: 3150, new: 3300, reasonCodes: ['SUPPLIER_CONFIRMED'] }),
+  QUOTE_ADDED: () => ({ quoteId: 'U1', quoteHash: 'cd'.repeat(32) }),
+  QUOTE_REMOVED: () => ({ quoteId: 'U1', quoteHash: 'cd'.repeat(32) }),
 };
 // E7 pipeline helpers (slice 4). One fixed run time, never the clock.
 const AT = '2026-12-21T09:00:00Z';
@@ -63,7 +65,7 @@ const pipe = (e, s, opts = {}, quotes = s.quotes, L = e.createLedger()) => ({ L,
 // Replace a field with a getter that counts its reads, so a case can prove a stage never ran.
 const counted = (q, field) => { const v = q[field]; const c = { n: 0 }; Object.defineProperty(q, field, { get() { c.n++; return v; }, enumerable: true, configurable: true }); return c; };
 const deepFrozen = (o) => o === null || typeof o !== 'object' || (Object.isFrozen(o) && Object.values(o).every(deepFrozen));
-const DECISION = { reviewer: 'Test Reviewer', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] };
+const DECISION = { reviewer: 'Test Reviewer', reasonCodes: ['LOWEST_LANDED'], note: '', awardQuoteId: 'B', acknowledgedFlags: [] };
 // Slice 6 helpers (reviews/reliability/slice-6.md section 6). Fixed times, never the clock.
 const AT2 = '2026-12-21T09:05:00Z';
 const inputsOf = (s, quotes = s.quotes) => ({ rfq: s.rfq, quotes, assumptions: s.assumptions });
@@ -86,6 +88,21 @@ const SCEN = {
   S2: { ranked: ['B', 'C', 'A', 'D'], abstained: [], events: 6, flags: { A: ['FX EXPOSURE'], B: [], C: ['USMCA CHECK'], D: ['DDP CHECK'], _rfq: [] } },
   S3: { ranked: ['B', 'C', 'A', 'D'], abstained: [], events: 6, flags: { A: ['FX EXPOSURE', 'LATE RISK'], B: ['EXPIRED', 'LATE RISK'], C: ['USMCA CHECK'], D: ['DDP CHECK'], _rfq: [] } },
 };
+// Slice 7 fixtures (reviews/reliability/slice-7.md section 8). Every value hand-typed from seed quote A or D; never from the engine.
+SCEN.U1 = { ranked: ['B', 'C', 'A', 'U1', 'D'], abstained: [], events: 11, flags: { A: ['FX EXPOSURE'], B: [], C: ['USMCA CHECK'], D: ['DDP CHECK'], U1: ['FX EXPOSURE'], _rfq: [] } };
+const FORM_A = { supplier: 'Typed Copy of A', currency: 'CNY', incoterm: 'FOB', mode: 'ocean', minQty1: '500', unitPrice1: '1350', minQty2: '1000', unitPrice2: '1290',
+  minQty3: '', unitPrice3: '', minQty4: '', unitPrice4: '', moq: '500', packMultiple: '50', leadTimeDays: '45', transitDays: '32', freightOrigin: '', freightMain: '2600',
+  freightDestination: '550', dutyMfnPct: '2.8', dutyAdditionalPct: '25', usmcaQualifies: false, intlFreightInsuranceInPrice: '', nre: '0', nreAmortizationQty: '',
+  depositPct: '30', daysPaidEarly: '75', validUntil: '2027-01-31', fxRate: '' };
+const PARSED_A = { supplier: 'Typed Copy of A', currency: 'CNY', incoterm: 'FOB', mode: 'ocean', priceBreaks: [{ minQty: 500, unitPrice: 1350 }, { minQty: 1000, unitPrice: 1290 }],
+  moq: 500, packMultiple: 50, leadTimeDays: 45, transitDays: 32, freight: { origin: null, main: 2600, destination: 550 }, dutyRate: { mfn: 0.028, additional: 0.25 },
+  usmcaQualifies: false, intlFreightInsuranceInPrice: null, nre: 0, nreAmortizationQty: null, depositPct: 0.3, daysPaidEarly: 75, validUntil: '2027-01-31' };
+const FORM_D = { ...FORM_A, supplier: 'Typed Copy of D', currency: 'USD', incoterm: 'DDP', mode: 'truck', minQty1: '100', unitPrice1: '262', minQty2: '', unitPrice2: '', moq: '100',
+  packMultiple: '1', leadTimeDays: '20', transitDays: '1', freightMain: '', freightDestination: '', dutyMfnPct: '', dutyAdditionalPct: '', nre: '6000', nreAmortizationQty: '2400',
+  depositPct: '0', daysPaidEarly: '0', validUntil: '2027-03-31' };
+// A refusal from the form names the field and a rule, and never repeats the typed text.
+const badForm = (e, fields, opts, field, code = 'BAD_FORM') => assert.throws(() => e.parseQuoteForm(fields, opts), (err) => err.name === 'Refusal' && err.code === code
+  && (field === undefined || err.field === field) && typeof err.rule === 'string' && !Object.values(fields ?? {}).some((v) => typeof v === 'string' && v.length > 2 && err.message.includes(v)), `${field}: expected ${code}`);
 // Expected numbers keyed by quote and field, from sources that are not the engine: E1_KEY for the seed, exact.mjs for the scenarios.
 function expectedKeys(scId, input) {
   const m = new Map(); const L = SCEN[scId].ranked;
@@ -225,7 +242,7 @@ export const cases = [
       const q = quote(s, 'B'); q.validUntil = '2026-12-01';
       const r = e.compare(s.rfq, [q, quote(s, 'C')], s.assumptions);
       assert.ok(flagsOf(r, 'B').includes('EXPIRED'));
-      const decision = { reviewer: 'Test', reasonCode: 'LOWEST_LANDED', awardQuoteId: 'B', acknowledgedFlags: [] };
+      const decision = { reviewer: 'Test', reasonCodes: ['LOWEST_LANDED'], note: '', awardQuoteId: 'B', acknowledgedFlags: [] };
       refuses(() => e.approve(r, decision), 'UNACKNOWLEDGED_FLAG');
       // Differential (slice 2, Lakshya B2): acknowledging EXPIRED removes the refusal, so the flag is the only reason.
       // Slice 6 (Lakshya "1a"): approval needs the recorded run, so the acknowledged case runs the pipeline and must succeed and export.
@@ -502,7 +519,7 @@ export const cases = [
       const disabled = () => { const tree = PAGE.buildView(S.state()); return exits.map((a) => { const b = action(tree, a); assert.equal(b.length, 1, `${a} button count`); return 'disabled' in (b[0].attrs ?? {}); }); };
       assert.deepEqual(disabled(), [true, true, true], 'exits must start disabled');
       const L = S.state().ledger; unchanged(L, () => S.exportCsv(AT, 'csv'), 'NOT_APPROVED');
-      for (const [d, code] of [[{ ...DECISION, reviewer: '' }, 'MISSING_REVIEWER'], [{ ...DECISION, reasonCode: '' }, 'BAD_REASON_CODE'], [{ ...DECISION, awardQuoteId: undefined }, 'AWARD_NOT_RANKED']]) {
+      for (const [d, code] of [[{ ...DECISION, reviewer: '' }, 'MISSING_REVIEWER'], [{ ...DECISION, reasonCodes: [] }, 'BAD_REASON_CODE'], [{ ...DECISION, awardQuoteId: undefined }, 'AWARD_NOT_RANKED']]) {
         unchanged(L, () => S.approve(d, AT2), code); assert.deepEqual(disabled(), [true, true, true], `${code}: exits must stay disabled`); }
       S.approve(DECISION, AT2); assert.deepEqual(disabled(), [false, false, false], 'exits must be enabled after approval');
       assert.equal(L.entries().at(-1).type, 'APPROVAL');
@@ -542,7 +559,7 @@ export const cases = [
       assert.ok(SESSION && PAGE, 'public/session.mjs or the page modules are missing');
       const base = inputsOf(s); const S = SESSION.createSession(e, base);
       S.select('S1', AT); S.select('S2', AT);
-      S.approve({ ...DECISION, awardQuoteId: 'C', reasonCode: 'LEAD_TIME' }, AT2);
+      S.approve({ ...DECISION, awardQuoteId: 'C', reasonCodes: ['LEAD_TIME'] }, AT2);
       const dry = S.exportCsv(AT2, 'dry-run'), csv = S.exportCsv(AT2, 'csv'); const dl = S.downloadLedger();
       const st = S.state(); const ents = st.ledger.entries(); const tree = PAGE.buildView(st);
       const rows = elems(tree).filter((n) => n.attrs?.['data-field'] === 'audit');
@@ -646,9 +663,9 @@ export const cases = [
       const g = ledgerGolden(); const AB = 'ab'.repeat(32);
       const evs = [['INPUT_EDITED', { field: 'fx.CNY', new: 7.3, old: 7.1, scope: 'assumption', target: null }, '2026-12-21T09:00:00Z'],
         ['INPUT_EDITED', { field: 'incoterm', new: 'CIF', old: 'FOB-ish "sea" a\\b', scope: 'quote', target: 'B' }, '2026-12-21T09:00:00Z'],
-        ['APPROVAL', { acknowledgedFlags: [], awardQuoteId: 'B', outputHash: AB, reasonCode: 'LOWEST_LANDED', reviewer: 'Test Reviewer Zoë € \u{1F600}' }, '2026-12-21T09:05:00Z']];
+        ['APPROVAL', { acknowledgedFlags: [], awardQuoteId: 'B', note: 'He said "ok" a\\b', outputHash: AB, reasonCodes: ['LOWEST_LANDED'], reviewer: 'Test Reviewer Zoë € \u{1F600}' }, '2026-12-21T09:05:00Z']];
       const L = e.createLedger(); for (const [t, p, a] of evs) L.append(t, p, a);
-      assert.equal(L.head(), '2d309d3eee30f4d17f544f14c3d8e884568ba4362a2303fbde3065f6e8eec0f0'); assert.equal(L.head(), g.head); assert.equal(L.toJsonl(), g.jsonl);
+      assert.equal(L.head(), '89758b11b8e60053a51f3850042b91396b586a97a89653d70c58ed795745ff46'); assert.equal(L.head(), g.head); assert.equal(L.toJsonl(), g.jsonl); // slice 7 payload, head printed by node evals/ledger-golden.mjs
       const R = e.createLedger(); for (const [t, p, a] of evs) R.append(t, Object.fromEntries(Object.entries(p).reverse()), a);
       assert.equal(R.head(), g.head, 'key order of the input must not matter');
       const nul = Object.create(null); nul.x = 1;
@@ -705,9 +722,9 @@ export const cases = [
       L.append('INPUT_EDITED', VALID.INPUT_EDITED(), '2028-02-29T00:00:00Z'); assert.equal(L.verify().ok, true);
       const F = fill(e.createLedger(), 10000, 0); const h = F.head();
       refuses(() => F.append('INPUT_EDITED', edit(1), atS(0)), 'LEDGER_FULL'); assert.equal(F.entries().length, 10000); assert.equal(F.head(), h); } },
-  { id: 'E6.7', set: 'E6', title: 'Privacy: only the reviewer name, 1 to 80 characters, no extra fields', run: (e) => {
+  { id: 'E6.7', set: 'E6', title: 'Privacy: only the reviewer name and the note as free text, no extra fields', run: (e) => {
       const L = e.createLedger(); const ap = (f) => { const p = VALID.APPROVAL(); f(p); return p; };
-      for (const k of ['email', 'note', 'comment', 'ip']) refuses(() => L.append('APPROVAL', ap((p) => { p[k] = 'x'; }), atS(0)), 'BAD_PAYLOAD');
+      for (const k of ['email', 'remark', 'comment', 'ip', 'reasonCode']) refuses(() => L.append('APPROVAL', ap((p) => { p[k] = 'x'; }), atS(0)), 'BAD_PAYLOAD');
       const long = 'Q'.repeat(81);
       assert.throws(() => L.append('APPROVAL', ap((p) => { p.reviewer = long; }), atS(0)), (err) => err.name === 'Refusal' && err.code === 'BAD_PAYLOAD' && !err.message.includes(long));
       for (const r of ['', '   ', 'a\nb', 'a\tb', 'a\u0000b', 'a\u007Fb', 'a\u0085b', 'a\u2028b', 'a\u2029b', 'a\u202Eb', 'a\u2066b', 7, null]) refuses(() => L.append('APPROVAL', ap((p) => { p.reviewer = r; }), atS(0)), 'BAD_PAYLOAD');
@@ -907,4 +924,180 @@ export const cases = [
       const q = quote(s, 'B'); q.id = '\uD800'; const L3 = e.createLedger();
       refuses(() => e.runPipeline(s.rfq, [q], s.assumptions, { ledger: L3, at: AT }), 'NOT_RECORDABLE');
       assert.deepEqual(L3.entries().map((x) => x.payload.stage), ['ingest']); } },
+  // Slice 7 (Lakshya "1a 2a 3a 4a 5a, Other needs note yes", "L1a L2a L3 yes"). Designs: reviews/reliability/slice-7.md section 8.
+  { id: 'E2.19', set: 'E2', title: 'Quote form: blank is blank, strict numbers, refusals name the field and never echo', run: (e, s) => {
+      const fx = { fx: s.assumptions.fx }; const p = e.parseQuoteForm(FORM_A, fx);
+      assert.ok(Object.isFrozen(p) && deepFrozen(p.quote)); assert.equal(p.fx, null); assert.deepStrictEqual(clone(p.quote), PARSED_A);
+      assert.notEqual(2.8 / 100, 0.028); assert.ok(Object.is(p.quote.dutyRate.mfn, 0.028), 'percent shifted as text, not divided');
+      assert.deepEqual(e.FORM_FIELDS, Object.keys(FORM_A)); assert.ok(Object.isFrozen(e.FORM_FIELDS));
+      assert.deepEqual(e.CURRENCIES, ['USD', 'CNY', 'EUR', 'MXN', 'TWD', 'JPY', 'KRW', 'CAD']);
+      for (const [k, v] of [['unitPrice1', 'abc'], ['unitPrice1', '1e3'], ['unitPrice1', '-5'], ['unitPrice1', '0'], ['unitPrice1', '1,000'], ['unitPrice1', '$5'], ['unitPrice1', ' 5'],
+        ['unitPrice1', '5 '], ['unitPrice1', '.5'], ['unitPrice1', '5.'], ['unitPrice1', '007'], ['unitPrice1', '1000000001'], ['unitPrice1', '1.0000001'], ['freightMain', '1.005'],
+        ['dutyMfnPct', '2.80001'], ['dutyMfnPct', '-1'], ['depositPct', '100.0001'], ['moq', '0'], ['moq', '1.5'], ['leadTimeDays', '4.5'], ['minQty2', '500'], ['currency', 'usd'],
+        ['currency', 'XYZ'], ['incoterm', 'FOB-ish'], ['mode', 'boat'], ['validUntil', '2027-02-30'], ['validUntil', '31/01/2027'], ['supplier', ''], ['supplier', '\tX'],
+        ['supplier', 'A\u200BB'], ['supplier', 'Q'.repeat(121)], ['usmcaQualifies', 'yes'], ['nre', 5]]) badForm(e, { ...FORM_A, [k]: v }, fx, k);
+      const { supplier, ...noSupplier } = FORM_A; badForm(e, noSupplier, fx);
+      badForm(e, { ...FORM_A, minQty5: '10' }, fx); badForm(e, { ...FORM_A, extra: 'x' }, fx); badForm(e, null, fx); badForm(e, [], fx);
+      badForm(e, { ...FORM_A, currency: 'EUR', fxRate: '0' }, fx, 'fxRate'); badForm(e, { ...FORM_A, currency: 'EUR', fxRate: '-1' }, fx, 'fxRate');
+      badForm(e, { ...FORM_A, currency: 'USD', fxRate: '7' }, fx, 'fxRate', 'FX_NOT_ASKED'); badForm(e, { ...FORM_A, fxRate: '7.3' }, fx, 'fxRate', 'FX_NOT_ASKED');
+      badForm(e, { ...FORM_A, currency: 'EUR' }, fx, 'fxRate', 'FX_REQUIRED');
+      assert.deepEqual({ ...e.parseQuoteForm({ ...FORM_A, currency: 'EUR', fxRate: '0.92' }, fx).fx }, { code: 'EUR', rate: 0.92 });
+      // Blank means blank: every blank text is null, never 0; a half-filled price row is kept so the quote abstains.
+      const blank = Object.fromEntries(Object.keys(FORM_A).map((k) => [k, k === 'usmcaQualifies' ? false : k === 'supplier' ? 'Blank Co' : '']));
+      assert.deepStrictEqual(clone(e.parseQuoteForm(blank, fx).quote), { supplier: 'Blank Co', currency: null, incoterm: null, mode: null, priceBreaks: [], moq: null, packMultiple: null,
+        leadTimeDays: null, transitDays: null, freight: { origin: null, main: null, destination: null }, dutyRate: null, usmcaQualifies: false, intlFreightInsuranceInPrice: null,
+        nre: null, nreAmortizationQty: null, depositPct: null, daysPaidEarly: null, validUntil: null });
+      const half = e.parseQuoteForm({ ...FORM_A, unitPrice2: '' }, fx).quote; assert.deepStrictEqual(clone(half.priceBreaks), [{ minQty: 500, unitPrice: 1350 }, { minQty: 1000, unitPrice: null }]);
+      const rh = e.compare(s.rfq, [{ id: 'H', ...clone(half) }], s.assumptions); assert.ok(rh.abstained.some((a) => a.id === 'H' && a.needs.includes('priceBreaks'))); assert.equal(rh.results.H, undefined);
+      // R11 self-check: the text shift gives the exact millionths for every percent to two decimals and for random four-decimal ones.
+      const millionths = (txt) => { const [w, f = ''] = txt.split('.'); return BigInt(w + f.padEnd(4, '0')); };
+      const pctTexts = Array.from({ length: 10001 }, (x, i) => `${Math.floor(i / 100)}.${String(i % 100).padStart(2, '0')}`);
+      let seedR = 7; const rnd = () => (seedR = (seedR * 48271) % 2147483647);
+      for (let i = 0; i < 2000; i++) pctTexts.push(`${rnd() % 1000000000}.${String(rnd() % 10000).padStart(4, '0')}`);
+      for (const txt of pctTexts) { const got = e.parseQuoteForm({ ...FORM_A, dutyMfnPct: txt }, fx).quote.dutyRate.mfn;
+        assert.equal(BigInt(Math.round(got * 1e6)), millionths(txt), `percent ${txt}`); }
+      const oneDuty = e.parseQuoteForm({ ...FORM_A, dutyAdditionalPct: '' }, fx).quote; assert.deepStrictEqual(clone(oneDuty.dutyRate), { mfn: 0.028, additional: null });
+      // A copy of A typed through the form costs exactly what A costs (E1.1), and DDP typed with duty blank gets no false INPUT CONFLICT.
+      const ra = e.compare(s.rfq, [{ id: 'U1', ...clone(p.quote) }], s.assumptions); assert.equal(ra.results.U1.totalLanded, 12831451); assert.equal(ra.results.U1.unitLanded, 256.629);
+      const d = e.parseQuoteForm(FORM_D, fx).quote; assert.equal(d.dutyRate, null);
+      const rd = e.compare(s.rfq, [{ id: 'D', ...clone(d) }], s.assumptions); assert.equal(rd.results.D.totalLanded, 10585742); assert.deepEqual([...rd.flags.D], ['DDP CHECK']); } },
+  { id: 'E2.20', set: 'E2', title: 'Approval with several reasons and a note: list shape, note rule, OTHER needs a note', run: (e, s) => {
+      const { L, r } = pipe(e, s); const opts = { ledger: L, at: AT2, inputs: inputsOf(s) };
+      const go = (d) => () => e.approve(r.output, { ...DECISION, ...d }, opts);
+      let reads = 0; const getter = []; Object.defineProperty(getter, 0, { get() { reads++; return 'LEAD_TIME'; }, enumerable: true, configurable: true });
+      for (const rc of [[], [...e.REASON_CODES, 'LEAD_TIME'], ['LEAD_TIME', 'LEAD_TIME'], ['NOPE'], 'LOWEST_LANDED', ['LOWEST_LANDED', , ], getter, new Proxy(['LEAD_TIME'], {}), undefined])
+        unchanged(L, go({ reasonCodes: rc }), 'BAD_REASON_CODE');
+      assert.equal(reads, 0, 'a getter in the reason list ran');
+      unchanged(L, go({ reasonCode: 'LOWEST_LANDED' }), 'BAD_DECISION'); unchanged(L, () => e.approve(r.output, {}, opts), 'MISSING_REVIEWER');
+      for (const n of [undefined, 5, 'N'.repeat(201), 'a\nb', 'a\tb', 'a\u200Bb', ' a', 'a ', 'a\u00A0b']) unchanged(L, go({ note: n }), 'BAD_NOTE');
+      unchanged(L, go({ reasonCodes: ['OTHER'] }), 'NOTE_REQUIRED');
+      unchanged(L, go({ awardQuoteId: 'C', reasonCodes: ['LEAD_TIME', 'LOWEST_LANDED'] }), 'OVERRIDE_REASON');
+      const ok = e.approve(r.output, { ...DECISION, reasonCodes: [...e.REASON_CODES].reverse(), note: 'N'.repeat(200) }, opts);
+      assert.deepEqual([...ok.reasonCodes], e.REASON_CODES); assert.equal(ok.note, 'N'.repeat(200)); assert.equal(ok.reasonCode, undefined);
+      assert.deepEqual([...L.entries().at(-1).payload.reasonCodes], e.REASON_CODES); assert.equal(L.entries().at(-1).payload.note, 'N'.repeat(200));
+      const f = pipe(e, s); e.approve(f.r.output, { ...DECISION, note: '=SUM(A1)' }, { ledger: f.L, at: AT2, inputs: inputsOf(s) }); assert.equal(f.L.entries().at(-1).payload.note, '=SUM(A1)');
+      const o = pipe(e, s); e.approve(o.r.output, { ...DECISION, awardQuoteId: 'C', reasonCodes: ['LEAD_TIME', 'SUPPLIER_RELIABILITY'] }, { ledger: o.L, at: AT2, inputs: inputsOf(s) });
+      const [ov, ap] = o.L.entries().slice(-2); assert.deepEqual([ov.type, ap.type], ['OVERRIDE', 'APPROVAL']);
+      assert.deepEqual([...ov.payload.reasonCodes], ['SUPPLIER_RELIABILITY', 'LEAD_TIME']); assert.deepEqual([...ap.payload.reasonCodes], ['SUPPLIER_RELIABILITY', 'LEAD_TIME']); } },
+  { id: 'E5.10', set: 'E5', title: 'Add and remove a quote on the page: logged, atomic, ids never reused, approval cleared', run: (e, s) => {
+      assert.ok(SESSION && PAGE, 'public/session.mjs or the page modules are missing');
+      const base = inputsOf(s); const S = SESSION.createSession(e, base); S.select('seed', AT);
+      const lit = new Map(); const L = S.state().ledger; const typesOf = () => L.entries().map((x) => x.type);
+      // 1. Add a typed copy of A: QUOTE_ADDED then a run, hash from node:crypto over the hand-typed literal.
+      S.addQuote(FORM_A, AT); lit.set('U1', { id: 'U1', ...PARSED_A });
+      assert.deepEqual(typesOf().slice(-6), ['QUOTE_ADDED', 'STAGE_CHECKPOINT', 'STAGE_CHECKPOINT', 'STAGE_CHECKPOINT', 'STAGE_CHECKPOINT', 'COMPARE_RUN']);
+      const added = L.entries().at(-6); assert.deepEqual({ ...added.payload }, { quoteId: 'U1', quoteHash: nodeSha(canonWrite(lit.get('U1'))) });
+      let st = S.state(); assert.equal(st.output.results.U1.totalLanded, 12831451); assert.equal(st.output.results.U1.unitLanded, 256.629);
+      assert.deepEqual(st.output.ranked.map((x) => [x.id, x.landedRank, x.stickerRank]), [['B', 1, 3], ['C', 2, 4], ['A', 3, 1], ['U1', 3, 1], ['D', 5, 5]]);
+      assert.equal(st.summary.sentence, '5 quotes in: 5 ranked, 0 need input. 4 flags.');
+      let tree = PAGE.buildView(st); checkTree(tree, st, expectedKeys('U1', st.input), 'U1');
+      // 2. The hero names a tie: A and U1 share the lowest sticker price.
+      const heroText = walk(elems(tree).find((n) => n.attrs?.class === 'hero')).map((n) => n.from);
+      for (const id of ['A', 'U1']) assert.ok(heroText.includes(`input.quotes.${st.input.quotes.findIndex((q) => q.id === id)}.supplier`), `hero must name ${id}`);
+      assert.ok(!walk(elems(tree).find((n) => n.attrs?.class === 'pane pane-add')).some((n) => MONEY.has(n.fmt)), 'the add pane shows no money');
+      // R3: a run that did not finish still shows the remove button for every added quote.
+      const errTree = PAGE.buildView({ ...st, output: undefined, error: { code: 'TEST_HALT', stage: 'cost' } });
+      assert.deepEqual(action(errTree, 'remove-quote').map((n) => n.attrs.value), ['U1'], 'error view must keep the remove buttons');
+      const seedRun = L.entries()[4].payload;
+      // 3. Remove U1: QUOTE_REMOVED with the same hash, and the new run equals the seed run.
+      S.removeQuote('U1', AT); const rm = L.entries().at(-6); assert.equal(rm.type, 'QUOTE_REMOVED'); assert.deepEqual({ ...rm.payload }, { ...added.payload });
+      assert.deepEqual([L.entries().at(-1).payload.inputsHash, L.entries().at(-1).payload.outputHash], [seedRun.inputsHash, seedRun.outputHash]);
+      // 4. Ids are never reused; seed quotes and unknown ids are refused before any append.
+      S.addQuote(FORM_A, AT); lit.set('U2', { id: 'U2', ...PARSED_A }); assert.equal(L.entries().at(-6).payload.quoteId, 'U2');
+      const before = clone(S.state().input);
+      unchanged(L, () => S.removeQuote('A', AT), 'NOT_REMOVABLE'); unchanged(L, () => S.removeQuote('U1', AT), 'UNKNOWN_QUOTE');
+      assert.deepStrictEqual(S.state().input, before);
+      // 5. An add clears the approval; a new currency writes its FX edit with old null first; FX is never asked twice or guessed.
+      S.approve(DECISION, AT2); const old = S.state().approved;
+      S.addQuote({ ...FORM_A, currency: 'EUR', fxRate: '0.92' }, AT2); lit.set('U3', { id: 'U3', ...PARSED_A, currency: 'EUR' });
+      assert.deepEqual(typesOf().slice(-7, -5), ['INPUT_EDITED', 'QUOTE_ADDED']);
+      assert.deepEqual({ ...L.entries().at(-7).payload }, { scope: 'assumption', target: null, field: 'fx.EUR', old: null, new: 0.92 });
+      assert.equal(S.state().approved, null); refuses(() => S.exportCsv(AT2, 'csv')); refuses(() => e.exportCsv(old, { ledger: L, at: AT2, format: 'csv' }), 'STALE_APPROVAL');
+      const b5 = clone(S.state().input);
+      unchanged(L, () => S.addQuote({ ...FORM_A, currency: 'EUR', fxRate: '0.92' }, AT2), 'FX_NOT_ASKED'); unchanged(L, () => S.addQuote({ ...FORM_A, currency: 'KRW' }, AT2), 'FX_REQUIRED');
+      unchanged(L, () => S.addQuote({ ...FORM_A, unitPrice1: '1e3' }, AT2), 'BAD_FORM'); assert.deepStrictEqual(S.state().input, b5);
+      // 6. A half-filled price row: added, abstains, shows no number.
+      S.addQuote({ ...FORM_A, unitPrice2: '' }, AT2); lit.set('U4', { id: 'U4', ...PARSED_A, priceBreaks: [{ minQty: 500, unitPrice: 1350 }, { minQty: 1000, unitPrice: null }] });
+      st = S.state(); assert.ok(st.output.abstained.some((a) => a.id === 'U4' && a.needs.includes('priceBreaks')));
+      assert.match(st.summary.sentence, /1 needs input\. .*counting NEEDS INPUT\.$/);
+      assert.ok(!walk(PAGE.buildView(st)).some((n) => n.ctx.quote === 'U4' && MONEY.has(n.fmt)), 'an abstained added quote shows a number');
+      // 7. At most eight added at once (L2a); the next add is refused with nothing written.
+      for (let i = 5; i <= 9; i++) { S.addQuote(FORM_A, AT2); lit.set(`U${i}`, { id: `U${i}`, ...PARSED_A }); }
+      assert.equal(S.state().input.quotes.filter((q) => q.id.startsWith('U')).length, 8);
+      unchanged(L, () => S.addQuote(FORM_A, AT2), 'ADD_LIMIT');
+      S.removeQuote('U9', AT2); S.addQuote(FORM_A, AT2); lit.set('U10', { id: 'U10', ...PARSED_A }); assert.equal(L.entries().at(-6).payload.quoteId, 'U10');
+      // 8. Not enough free ledger slots: refused, ledger and input unchanged.
+      const F = fill(e.createLedger(), 9994); const S2 = SESSION.createSession(e, base, undefined, { ledger: F }); S2.select('seed', '2026-12-21T12:00:00Z');
+      const b8 = clone(S2.state().input); unchanged(F, () => S2.addQuote(FORM_A, '2026-12-21T12:00:01Z'), 'LEDGER_FULL'); assert.deepStrictEqual(S2.state().input, b8);
+      // 9. Replay the whole log from the seed with node:crypto: every add, remove and run input matches.
+      const replay = clone(base);
+      for (const ent of L.entries()) {
+        const pl = ent.payload;
+        if (ent.type === 'INPUT_EDITED') { const root = pl.scope === 'quote' ? replay.quotes.find((q) => q.id === pl.target) : pl.scope === 'rfq' ? replay.rfq : replay.assumptions;
+          const ks = pl.field.split('.'); const o = ks.slice(0, -1).reduce((x, k) => x[k], root);
+          if (pl.old === null && /^fx\.[A-Z]{3}$/.test(pl.field)) assert.ok(!Object.hasOwn(o, ks.at(-1)), 'old null only for a currency with no rate'); else assert.deepEqual(o[ks.at(-1)], pl.old);
+          o[ks.at(-1)] = pl.new; }
+        if (ent.type === 'QUOTE_ADDED') { const q = lit.get(pl.quoteId); assert.equal(pl.quoteHash, nodeSha(canonWrite(q)), `replay: hash of ${pl.quoteId}`); replay.quotes.push(clone(q)); }
+        if (ent.type === 'QUOTE_REMOVED') { const i = replay.quotes.findIndex((q) => q.id === pl.quoteId); assert.equal(pl.quoteHash, nodeSha(canonWrite(replay.quotes[i]))); replay.quotes.splice(i, 1); }
+        if (ent.type === 'COMPARE_RUN') assert.equal(pl.inputsHash, nodeSha(canonWrite({ assumptions: replay.assumptions, quotes: replay.quotes, rfq: replay.rfq })), `replay: run at seq ${ent.seq}`);
+      }
+      assert.deepStrictEqual(replay, S.state().input, 'replaying the log does not give the session input');
+      // 10. Audit rows for adds and removes show the id and the short hash, never the typed supplier name.
+      st = S.state(); const rows = elems(PAGE.buildView(st)).filter((n) => n.attrs?.['data-field'] === 'audit');
+      st.entries.forEach((ent, i) => { if (!ent.type.startsWith('QUOTE_')) return; const ns = walk(rows[i]);
+        assert.ok(ns.some((n) => n.from === `entries.${i}.payload.quoteId` && n.text === ent.payload.quoteId) && ns.some((n) => n.from === `entries.${i}.payload.quoteHash` && n.text === ent.payload.quoteHash.slice(0, 8)), `audit row ${i}`);
+        assert.ok(!ns.some((n) => n.text.includes('Typed Copy')), 'an audit row shows typed text'); });
+      // 11. The page never parses numbers itself, and the form fields come from the engine's closed list.
+      for (const f of ['app.js', 'session.mjs']) assert.ok(!/Number\(|parseFloat|parseInt|\/ 100/.test(pub(f)), `${f} parses numbers`);
+      assert.deepEqual(PAGE.FORM_LAYOUT.flatMap(([, fields]) => fields.map(([k]) => k)), e.FORM_FIELDS, 'the form layout must list exactly FORM_FIELDS'); } },
+  { id: 'E5.11', set: 'E5', title: 'Several reasons and a note reach the page, the CSV and the summary', run: (e, s) => {
+      assert.ok(SESSION && PAGE, 'public/session.mjs or the page modules are missing');
+      const S = SESSION.createSession(e, inputsOf(s)); S.select('seed', AT); const L = S.state().ledger;
+      unchanged(L, () => S.approve({ ...DECISION, reasonCodes: [] }, AT2), 'BAD_REASON_CODE');
+      const NOTE = '=Ask for "best" price';
+      S.approve({ ...DECISION, reasonCodes: ['LEAD_TIME', 'SUPPLIER_RELIABILITY', 'LOWEST_LANDED'], note: NOTE }, AT2);
+      const x = S.exportCsv(AT2, 'csv'); const g = pipelineGolden(s, S.state().output, AT);
+      const head = csvSha(`{"at":"2026-12-21T09:05:00Z","payload":{"acknowledgedFlags":[],"awardQuoteId":"B","note":"=Ask for \\"best\\" price","outputHash":"${g.outputHash}","reasonCodes":["LOWEST_LANDED","SUPPLIER_RELIABILITY","LEAD_TIME"],"reviewer":"Test Reviewer"},"prev":"${g.head}","seq":5,"type":"APPROVAL","v":1}`);
+      const want = GOLDEN_SEED_CSV.replaceAll('"Test Reviewer","LOWEST_LANDED","",', `"Test Reviewer","LOWEST_LANDED; SUPPLIER_RELIABILITY; LEAD_TIME","'=Ask for ""best"" price",`).replaceAll('<HEAD>', head);
+      assert.equal(x.text, want, 'CSV differs from the hand-typed golden');
+      const rows = csvCells(x.text, { approval_note: Object.fromEntries(['A', 'B', 'C', 'D'].map((id) => [id, NOTE])) });
+      for (const row of rows) { assert.equal(row.reason_codes, 'LOWEST_LANDED; SUPPLIER_RELIABILITY; LEAD_TIME'); assert.equal(row.approval_note, "'" + NOTE); assert.equal(row.data_label, 'SYNTHETIC'); }
+      const sm = S.exportSummary(AT2).lines;
+      assert.ok(sm.includes('Awarded: B. Override of landed rank: no. Reasons: LOWEST_LANDED; SUPPLIER_RELIABILITY; LEAD_TIME. Acknowledged flags: none.'), 'summary reasons line');
+      assert.ok(sm.includes(`Note: ${NOTE}`), 'summary note line');
+      const st = S.state(); const ns = walk(PAGE.buildView(st));
+      st.approved.reasonCodes.forEach((c, i) => assert.ok(ns.some((n) => n.from === `approved.reasonCodes.${i}` && n.text === c), `approved reason ${i}`));
+      assert.ok(ns.some((n) => n.from === 'approved.note' && n.text === NOTE), 'approved note from the record');
+      const apSeq = st.entries.findLast((x) => x.type === 'APPROVAL').seq;
+      assert.ok(ns.some((n) => n.from === `entries.${apSeq}.payload.reasonCodes.2` && n.text === 'LEAD_TIME') && ns.some((n) => n.from === `entries.${apSeq}.payload.note`), 'audit approval row');
+      const reasonTicks = elems(PAGE.buildView(st)).filter((n) => n.tag === 'input' && n.attrs?.name === 'reason');
+      assert.deepEqual(reasonTicks.map((n) => n.attrs.value), e.REASON_CODES); assert.ok(reasonTicks.every((n) => n.attrs.type === 'checkbox'));
+      // A user-entered row is labeled so (L1a); an empty note prints no Note line.
+      const S2 = SESSION.createSession(e, inputsOf(s)); S2.select('seed', AT); S2.addQuote(FORM_A, AT); S2.approve(DECISION, AT2);
+      const r2 = csvCells(S2.exportCsv(AT2, 'csv').text); assert.equal(r2.find((r) => r.quote_id === 'U1').data_label, 'USER ENTERED'); assert.equal(r2.find((r) => r.quote_id === 'A').data_label, 'SYNTHETIC');
+      assert.ok(!S2.exportSummary(AT2).lines.some((l) => l.startsWith('Note:')), 'an empty note printed a Note line'); } },
+  { id: 'E6.11', set: 'E6', title: 'QUOTE_ADDED, QUOTE_REMOVED and the new APPROVAL and OVERRIDE payloads are closed', run: (e) => {
+      const L = e.createLedger(); const H = 'cd'.repeat(32);
+      const mk = (t, f) => { const p = VALID[t](); f(p); return p; };
+      const bads = [['QUOTE_ADDED', (p) => delete p.quoteHash], ['QUOTE_ADDED', (p) => { p.supplier = 'X'; }], ['QUOTE_ADDED', (p) => { p.quoteHash = H.toUpperCase(); }],
+        ['QUOTE_ADDED', (p) => { p.quoteHash = H.slice(1); }], ['QUOTE_ADDED', (p) => { p.quoteId = 'A'; }], ['QUOTE_ADDED', (p) => { p.quoteId = 'U0'; }], ['QUOTE_REMOVED', (p) => { p.quoteId = 'U01'; }],
+        ['APPROVAL', (p) => { p.reasonCodes = []; }], ['APPROVAL', (p) => { p.reasonCodes = ['LEAD_TIME', 'LEAD_TIME']; }], ['APPROVAL', (p) => { p.reasonCodes = ['NOPE']; }],
+        ['APPROVAL', (p) => { p.reasonCodes = ['LEAD_TIME', 'LOWEST_LANDED']; }], ['APPROVAL', (p) => { p.reasonCodes = 'LEAD_TIME'; }], ['APPROVAL', (p) => { p.reasonCodes = [...e.REASON_CODES, 'X']; }],
+        ['APPROVAL', (p) => { p.note = 'N'.repeat(201); }], ['APPROVAL', (p) => { p.note = 'a\nb'; }], ['APPROVAL', (p) => { p.note = ' a'; }], ['APPROVAL', (p) => delete p.note],
+        ['APPROVAL', (p) => { p.reasonCodes = ['OTHER']; }], ['APPROVAL', (p) => { p.reasonCode = 'LEAD_TIME'; }], ['OVERRIDE', (p) => { p.reasonCodes = []; }],
+        ['OVERRIDE', (p) => { p.reasonCodes = ['stop']; }], ['OVERRIDE', (p) => { p.reasonCodes = ['A', 'A']; }], ['OVERRIDE', (p) => { delete p.reasonCodes; p.reasonCode = 'A'; }]];
+      for (const [t, f] of bads) unchanged(L, () => L.append(t, mk(t, f), AT), 'BAD_PAYLOAD');
+      let reads = 0; const g = VALID.APPROVAL(); Object.defineProperty(g, 'note', { get() { reads++; return ''; }, enumerable: true, configurable: true });
+      unchanged(L, () => L.append('APPROVAL', g, AT), 'BAD_PAYLOAD'); assert.equal(reads, 0, 'a getter on note ran');
+      const p = { ...VALID.APPROVAL(), reasonCodes: ['LEAD_TIME', 'OTHER'], note: 'Second source' }; const x = L.append('APPROVAL', p, AT); p.reasonCodes.push('DUAL_SOURCE');
+      assert.deepEqual([...x.payload.reasonCodes], ['LEAD_TIME', 'OTHER']); assert.ok(Object.isFrozen(x.payload.reasonCodes));
+      L.append('QUOTE_ADDED', { quoteId: 'U12', quoteHash: H }, AT); L.append('QUOTE_REMOVED', { quoteId: 'U12', quoteHash: H }, AT);
+      // Tamper: change one note character, then rehash it; the chain names the line.
+      const ls = L.toJsonl().slice(0, -1).split('\n'); const j = (a) => a.join('\n') + '\n';
+      assert.deepEqual(e.verifyJsonl(j(ls.map((l, i) => (i === 0 ? l.replace('Second source', 'Second sourcf') : l)))), bad(0, 'BAD_HASH'));
+      const o = JSON.parse(ls[0]); o.payload.note = 'Second sourcf'; assert.deepEqual(e.verifyJsonl(j([e.canonicalJson(rehash(e, o)), ...ls.slice(1)])), bad(1, 'BAD_PREV'));
+      // One-way door: a slice 6 shaped APPROVAL line, chained and hashed by node:crypto, is refused.
+      const old = `{"acknowledgedFlags":[],"awardQuoteId":"B","outputHash":"${'ab'.repeat(32)}","reasonCode":"LOWEST_LANDED","reviewer":"Test Reviewer"}`;
+      const tail = `"payload":${old},"prev":"${ZERO64}","seq":0,"type":"APPROVAL","v":1}`; const hh = nodeSha(`{"at":"${AT}",${tail}`);
+      assert.deepEqual(e.verifyJsonl(`{"at":"${AT}","hash":"${hh}",${tail}\n`), bad(0, 'BAD_PAYLOAD')); } },
 ];

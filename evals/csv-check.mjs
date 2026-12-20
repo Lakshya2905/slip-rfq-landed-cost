@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 export const COLUMNS = ['rfq_id', 'quote_id', 'supplier_name', 'award', 'landed_rank', 'sticker_rank', 'incoterm', 'currency', 'order_qty',
   'sticker_unit_price_usd', 'landed_unit_cost_usd', 'total_landed_usd', 'goods_usd', 'freight_usd', 'insurance_usd', 'duty_usd', 'mpf_usd', 'hmf_usd',
   'broker_fee_usd', 'tooling_nre_usd', 'payment_terms_usd', 'in_transit_carrying_usd', 'excess_moq_memo_usd', 'flags', 'rfq_flags', 'decision_date',
-  'approved_by', 'reason_code', 'override', 'approved_at', 'ledger_head', 'data_label'];
+  'approved_by', 'reason_codes', 'approval_note', 'override', 'approved_at', 'ledger_head', 'data_label'];
 const INT = new Set(['landed_rank', 'sticker_rank', 'order_qty']);
 const UNIT4 = new Set(['sticker_unit_price_usd', 'landed_unit_cost_usd']);
 // excess_moq_memo_usd is money, or the quoted text NEEDS INPUT when the memo cannot be computed.
@@ -54,7 +54,7 @@ export function cells(text, sourceText = {}) {
 // Golden seed export: approve B with LOWEST_LANDED, reviewer Test Reviewer, no flags ticked; run at 09:00:00Z, approval at 09:05:00Z.
 // Every number from data/answer-key.json and E1_KEY; <HEAD> is the APPROVAL entry hash (goldenHead below).
 const ROW = (q, sup, award, lr, sr, inc, cur, qty, st, un, tot, lines, memo, flags) =>
-  `"RFQ-DEMO-001","${q}","${sup}","${award}",${lr},${sr},"${inc}","${cur}",${qty},${st},${un},${tot},${lines},${memo},"${flags}","","2026-12-21","Test Reviewer","LOWEST_LANDED","NO","2026-12-21T09:05:00Z","<HEAD>","SYNTHETIC"\r\n`;
+  `"RFQ-DEMO-001","${q}","${sup}","${award}",${lr},${sr},"${inc}","${cur}",${qty},${st},${un},${tot},${lines},${memo},"${flags}","","2026-12-21","Test Reviewer","LOWEST_LANDED","","NO","2026-12-21T09:05:00Z","<HEAD>","SYNTHETIC"\r\n`;
 export const GOLDEN_SEED_CSV = `${COLUMNS.map((c) => `"${c}"`).join(',')}\r\n`
   + ROW('B', 'Example Drives Ltd. (Taichung)', 'YES', 1, 2, 'CIF', 'USD', 400, '214.0000', '226.0636', '90425.44', '85600.00,500.00,0.00,2329.60,288.20,104.00,150.00,0.00,0.00,1453.64', '0.00', '')
   + ROW('C', 'Example Motores S.A. (Monterrey)', 'NO', 2, 3, 'FCA', 'USD', 400, '229.0000', '235.9668', '94386.73', '91600.00,2150.00,281.25,0.00,0.00,0.00,150.00,0.00,0.00,205.48', '0.00', 'USMCA CHECK')
@@ -62,4 +62,4 @@ export const GOLDEN_SEED_CSV = `${COLUMNS.map((c) => `"${c}"`).join(',')}\r\n`
   + ROW('D', 'Example Motion LLC (Georgia)', 'NO', 4, 4, 'DDP', 'USD', 400, '262.0000', '264.6436', '105857.42', '104800.00,0.00,0.00,0.00,0.00,0.00,0.00,1000.00,0.00,57.42', '0.00', 'DDP CHECK');
 
 /** The APPROVAL entry hash for the golden run, from a hand-typed entry text (no engine). outputHash and prev come from pipeline-golden. */
-export const goldenHead = (outputHash, prev) => sha(`{"at":"2026-12-21T09:05:00Z","payload":{"acknowledgedFlags":[],"awardQuoteId":"B","outputHash":"${outputHash}","reasonCode":"LOWEST_LANDED","reviewer":"Test Reviewer"},"prev":"${prev}","seq":5,"type":"APPROVAL","v":1}`);
+export const goldenHead = (outputHash, prev) => sha(`{"at":"2026-12-21T09:05:00Z","payload":{"acknowledgedFlags":[],"awardQuoteId":"B","note":"","outputHash":"${outputHash}","reasonCodes":["LOWEST_LANDED"],"reviewer":"Test Reviewer"},"prev":"${prev}","seq":5,"type":"APPROVAL","v":1}`);

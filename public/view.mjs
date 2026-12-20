@@ -1,6 +1,7 @@
 // Builds the page as a tree of plain objects from engine output. It computes no displayed number: every number node
 // names the engine value it shows (from) and how it is formatted (fmt), so the harness can check it.
 import { cents, unitDollars, int, raw, shortHash, code } from './format.mjs';
+import { FORM_LAYOUT } from './quote-form.mjs';
 
 const FMT = { cents, unit: unitDollars, int, raw, hash: shortHash };
 const at = (data, path) => path.split('.').reduce((x, k) => x?.[k], data);
@@ -9,6 +10,10 @@ const t = (text) => ({ text, from: null });
 const v = (data, path, fmt = 'raw') => ({ text: FMT[fmt](at(data, path)), from: path, fmt });
 const opt = (data, path) => (at(data, path) == null ? t('blank') : v(data, path));
 const dis = (off) => (off ? { disabled: '' } : {});
+// Every item of an engine list at path, comma separated, each node naming its own path.
+const each = (data, path) => (at(data, path) ?? []).map((x, j) => [j ? t(', ') : null, v(data, `${path}.${j}`)]);
+// A quote typed into the form is marked wherever it is named next to seed data (security review, slice seven).
+const userTag = (data, id) => (data.addedIds ?? []).includes(id) && el('small', { class: 'tag' }, t(' user entered, not synthetic'));
 const supplier = (data, id) => v(data, `input.quotes.${data.input.quotes.findIndex((x) => x.id === id)}.supplier`);
 
 const fact = (label, ...kids) => el('li', {}, el('small', {}, t(label)), el('div', {}, kids));
@@ -43,12 +48,16 @@ function errorPanel(data) {
 function hero(data) {
   const r = data.output.ranked;
   if (!r.length) return null;
-  const [best] = r, cheap = r.reduce((a, b) => (b.stickerRank < a.stickerRank ? b : a));
-  const same = best.id === cheap.id;
+  // A tie for first names every tied quote (reliability review, slice seven): ranks come from the engine, ties share a rank.
+  const [lead] = r, low = r.reduce((a, b) => (b.stickerRank < a.stickerRank ? b : a)).stickerRank;
+  const best = r.filter((x) => x.landedRank === lead.landedRank).map((x) => x.id), cheap = r.filter((x) => x.stickerRank === low).map((x) => x.id);
+  const same = best.length === cheap.length && best.every((id) => cheap.includes(id));
+  const tied = (ids) => ids.some((x, j) => j);
+  const names = (ids) => ids.map((id, j) => [j ? t(' and ') : null, supplier(data, id)]);
   return el('div', { class: 'hero' },
-    el('div', { class: 'stat good' }, el('small', {}, t('Lowest landed cost')), el('strong', {}, supplier(data, best.id)),
+    el('div', { class: 'stat good' }, el('small', {}, t(tied(best) ? 'Tied for lowest landed cost' : 'Lowest landed cost')), el('strong', {}, names(best)),
       el('p', {}, t('Cheapest per unit once goods, freight, duty, fees, terms and carrying are all counted.'))),
-    el('div', { class: `stat ${same ? 'good' : 'warn'}` }, el('small', {}, t('Lowest sticker price')), el('strong', {}, supplier(data, cheap.id)),
+    el('div', { class: `stat ${same ? 'good' : 'warn'}` }, el('small', {}, t(tied(cheap) ? 'Tied for lowest sticker price' : 'Lowest sticker price')), el('strong', {}, names(cheap)),
       el('p', {}, t(same ? 'Also the lowest once landed.' : 'Not the cheapest once it lands. Picking on sticker price alone would cost more.'))));
 }
 
@@ -66,7 +75,7 @@ function comparison(data) {
       // On a phone each row becomes a card; the static label in every cell names its column (reliability review, card layout item).
       el('tbody', {}, data.output.ranked.map((r, i) => el('tr', { 'data-quote': r.id, ...(r.landedRank === top ? { class: 'best' } : {}) }, [
         ['landedRank', v(data, `output.ranked.${i}.landedRank`, 'int')],
-        [null, v(data, `input.quotes.${q(r.id)}.supplier`)],
+        [null, [v(data, `input.quotes.${q(r.id)}.supplier`), userTag(data, r.id)]],
         ['unit', v(data, `output.ranked.${i}.unitLanded`, 'unit')],
         ['total', v(data, `output.results.${r.id}.totalLanded`, 'cents')],
         ['sticker', v(data, `output.ranked.${i}.unitSticker`, 'unit')],
@@ -91,7 +100,7 @@ function costGrid(data) {
     el('h2', {}, t('Cost build-up by supplier')),
     el('table', { class: 'grid' },
       el('caption', {}, t('Each cost line for each ranked quote, in landed rank order. Totals and per-unit costs are on the Compare tab.')),
-      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('Cost line')), r.map((x) => el('th', { scope: 'col' }, supplier(data, x.id))))),
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('Cost line')), r.map((x) => el('th', { scope: 'col' }, supplier(data, x.id), userTag(data, x.id))))),
       el('tbody', {}, names('lines').map((n) => row('lines', n))),
       el('tbody', { class: 'memo' }, names('memo').map((n) => row('memo', n, 'memo, not in the total')))));
 }
@@ -117,7 +126,7 @@ function quoteDetail(data, id) {
     el('td', {}, inputs(data, `${base}.inputs`)),
     el('td', {}, at(data, `${base}.note`) && v(data, `${base}.note`)));
   return el('section', { class: 'card quote', 'data-quote': id },
-    el('h3', { 'data-field': 'heading' }, v(data, `input.quotes.${data.input.quotes.findIndex((x) => x.id === id)}.supplier`)),
+    el('h3', { 'data-field': 'heading' }, v(data, `input.quotes.${data.input.quotes.findIndex((x) => x.id === id)}.supplier`)), userTag(data, id),
     flags(data, id),
     el('details', {}, el('summary', {}, t('Formulas, inputs and where each input came from')),
       el('table', {},
@@ -159,8 +168,11 @@ function detail(data, e, i) {
     case 'COMPARE_RUN': return [t('ranked '), e.payload.rankedIds.map((x, j) => [j ? t(', ') : null, v(data, `entries.${i}.payload.rankedIds.${j}`)]), t(', flags '), p('flagCount')];
     case 'HALTED': return [t('stopped before '), p('stage'), t(', reason '), p('reasonCode')];
     case 'FLAG_ACKNOWLEDGED': return [p('quoteId'), t(' flag '), p('flag'), t(' acknowledged')];
-    case 'OVERRIDE': return [p('field'), t(' '), p('old'), t(' -> '), p('new'), t(', reason '), p('reasonCode')];
-    case 'APPROVAL': return [p('awardQuoteId'), t(' approved by '), p('reviewer'), t(', reason '), p('reasonCode')];
+    case 'OVERRIDE': return [p('field'), t(' '), p('old'), t(' -> '), p('new'), t(', reasons '), each(data, `entries.${i}.payload.reasonCodes`)];
+    case 'APPROVAL': return [p('awardQuoteId'), t(' approved by '), p('reviewer'), t(', reasons '), each(data, `entries.${i}.payload.reasonCodes`), e.payload.note && [t(', note: '), p('note')]];
+    // Added quotes show their session id and stored-quote hash only, never the typed text (reliability review, slice seven).
+    case 'QUOTE_ADDED': return [p('quoteId'), t(' added, quote hash '), el('code', {}, v(data, `entries.${i}.payload.quoteHash`, 'hash'))];
+    case 'QUOTE_REMOVED': return [p('quoteId'), t(' removed, quote hash '), el('code', {}, v(data, `entries.${i}.payload.quoteHash`, 'hash'))];
     case 'EXPORT': return [p('format'), t(', rows '), p('rowCount'), t(', file hash '), el('code', {}, v(data, `entries.${i}.payload.fileHash`, 'hash'))];
     default: return null;
   }
@@ -184,7 +196,7 @@ function approval(data) {
   return el('div', { class: 'two' }, el('section', { class: 'card approve' },
     el('h2', {}, t('Approve')),
     a ? el('p', { class: 'approved', 'aria-live': 'polite' }, t('Approved: '), v(data, 'approved.awardQuoteId'), t(' ('), supplier(data, a.awardQuoteId), t(') by '), v(data, 'approved.reviewer'),
-      t(', reason '), v(data, 'approved.reasonCode'), t(a.override ? ', an override of landed rank' : ', the landed rank leader'), t(', at '), v(data, 'approved.approvedAt'),
+      t(', reasons '), each(data, 'approved.reasonCodes'), a.note && [t(', note: '), v(data, 'approved.note')], t(a.override ? ', an override of landed rank' : ', the landed rank leader'), t(', at '), v(data, 'approved.approvedAt'),
       t('. Approval event seq '), v(data, 'approved.approvalSeq'), t(', hash '), el('code', {}, v(data, 'approved.approvalHash', 'hash')), t('.'))
       : el('p', { class: 'muted' }, t('The exports stay off until a named reviewer approves this run. Approving records who, why and which quote in the audit log first.')),
     el('div', { class: 'form' },
@@ -193,9 +205,10 @@ function approval(data) {
       el('label', { for: 'award' }, t('Award to')),
       el('select', { id: 'award', name: 'award', ...dis(off) }, el('option', { value: '' }, t('Choose a quote')),
         data.output.ranked.map((r, i) => el('option', { value: r.id }, v(data, `output.ranked.${i}.id`), t(', '), supplier(data, r.id)))),
-      el('label', { for: 'reason' }, t('Reason')),
-      el('select', { id: 'reason', name: 'reason', ...dis(off) }, el('option', { value: '' }, t('Choose a reason')),
-        data.reasonCodes.map((c, i) => el('option', { value: c }, v(data, `reasonCodes.${i}`)))),
+      el('fieldset', {}, el('legend', {}, t('Reasons: tick one or more')),
+        data.reasonCodes.map((c, i) => el('label', { class: 'tick' }, el('input', { type: 'checkbox', name: 'reason', value: c, ...dis(off) }), v(data, `reasonCodes.${i}`)))),
+      el('label', { for: 'note' }, t('Note (optional, one line, up to '), v(data, 'limits.note'), t(' characters; needed when OTHER is ticked)')),
+      el('input', { id: 'note', name: 'note', type: 'text', autocomplete: 'off', spellcheck: 'false', ...dis(off) }),
       acks.length && el('fieldset', {}, el('legend', {}, t('Acknowledge flags on the awarded quote. EXPIRED must be ticked before an expired quote can be awarded.')),
         acks.map(({ r, i, f, j }) => el('label', { class: 'tick' }, el('input', { type: 'checkbox', name: 'ack', value: f, 'data-quote': r.id, ...dis(off) }),
           v(data, `output.ranked.${i}.id`), t(': '), v(data, `output.flags.${r.id}.${j}`)))),
@@ -210,6 +223,31 @@ function approval(data) {
     x && el('p', {}, t('Last export: '), v(data, 'lastExport.format'), t(', '), v(data, 'lastExport.rowCount'), t(' rows, event seq '), v(data, 'lastExport.exportSeq'),
       t(', file hash '), el('code', {}, v(data, 'lastExport.fileHash', 'hash'))),
     x?.format === 'dry-run' && el('pre', { class: 'dry-run' }, v(data, 'lastExport.text'))));
+}
+
+// The add-a-quote form (spec section eleven, slice seven). It shows no money: the engine costs the quote, the other tabs show it.
+function formField(data, [k, label, kind], off) {
+  const id = `f-${k}`;
+  if (kind === 'tick') return el('label', { class: 'tick' }, el('input', { type: 'checkbox', id, name: k, ...dis(off) }), t(label));
+  const box = kind === 'list'
+    ? el('select', { id, name: k, ...dis(off) }, el('option', { value: '' }, t('Not given')), data.lists[k].map((c, i) => el('option', { value: c }, v(data, `lists.${k}.${i}`))))
+    : el('input', { id, name: k, type: 'text', autocomplete: 'off', spellcheck: 'false', ...dis(off) });
+  return el('div', { class: 'field' }, el('label', { for: id }, t(label)), box);
+}
+function addPane(data) {
+  const off = data.clockError, ids = data.addedIds ?? [];
+  return el('div', { class: 'adder' },
+    el('section', { class: 'card' },
+      el('h2', {}, t('Added quotes')),
+      ids.length
+        ? el('ul', { class: 'added' }, ids.map((id, j) => el('li', {}, v(data, `addedIds.${j}`), t(', '), supplier(data, id),
+          el('button', { type: 'button', 'data-action': 'remove-quote', value: id, ...dis(off) }, t('Remove')))))
+        : el('p', { class: 'muted' }, t('None yet. Up to '), v(data, 'limits.added'), t(' at a time.'))),
+    el('section', { class: 'card' },
+      el('h2', {}, t('Add a quote')),
+      el('p', { class: 'muted' }, t('Use made-up values only: this is a demo page. A blank box stays blank: the quote is listed as NEEDS INPUT, never guessed. Added quotes are labeled USER ENTERED in the CSV, are written to the audit log (only an id and a hash, but the downloaded run record keeps any approval note as typed), and are gone after a reload.')),
+      FORM_LAYOUT.map(([group, fields]) => el('fieldset', { class: 'form-group' }, el('legend', {}, t(group)), el('div', { class: 'fields' }, fields.map((f) => formField(data, f, off))))),
+      el('button', { type: 'button', class: 'primary', 'data-action': 'add-quote', ...dis(off) }, t('Add this quote'))));
 }
 
 function ledgerTools(data) {
@@ -243,11 +281,19 @@ function printSummary(data) {
 const SAY = {
   MISSING_REVIEWER: 'Type the reviewer name.',
   BAD_REVIEWER: 'The name has a character that is not allowed, a space at the start or end, or is too long.',
-  BAD_REASON_CODE: 'Choose a reason.',
+  BAD_REASON_CODE: 'Tick at least one reason.',
+  BAD_NOTE: 'The note is too long, is more than one line, or has a space at the start or end.',
+  NOTE_REQUIRED: 'Reason OTHER needs a note saying what the reason is.',
+  BAD_FORM: 'One box in the form is not accepted.',
+  FX_REQUIRED: 'This currency has no exchange rate yet. Type one in the exchange rate box.',
+  FX_NOT_ASKED: 'This currency already has a rate, or is US dollars. Leave the exchange rate box blank.',
+  ADD_LIMIT: 'The added-quote limit is reached. Remove one first.',
+  NOT_REMOVABLE: 'The seed quotes cannot be removed.',
+  UNKNOWN_QUOTE: 'That quote is not in this session.',
   AWARD_NOT_RANKED: 'Choose a ranked quote to award.',
   BAD_DECISION: 'Tick only flags that the awarded quote carries.',
   UNACKNOWLEDGED_FLAG: 'The awarded quote is EXPIRED. Tick its EXPIRED flag to acknowledge it.',
-  OVERRIDE_REASON: 'This award is not the lowest landed quote, so choose a reason other than LOWEST_LANDED.',
+  OVERRIDE_REASON: 'This award is not the lowest landed quote, so untick LOWEST_LANDED.',
   DATE_CHECKS_SKIPPED: 'The decision date is missing, so expiry was never checked. Approval is off.',
   NOT_APPROVED: 'Approve first.',
   ALREADY_APPROVED: 'This run is already approved. Switch scenario for a new run to approve again.',
@@ -261,7 +307,10 @@ const SAY = {
 };
 export function buildStatus(status) {
   if (!status) return el('div', {});
-  return el('div', { class: 'status', role: 'alert' }, el('p', {}, t('Refused: '), { text: code(status.code), from: 'code', fmt: 'raw' }, t('. '), t(SAY[status.code] ?? 'See the reason code.')));
+  // A form refusal also names the box and the engine's fixed rule sentence; neither ever holds typed text.
+  const [, label] = FORM_LAYOUT.flatMap(([, f]) => f).find(([k]) => k === status.field) ?? [];
+  return el('div', { class: 'status', role: 'alert' }, el('p', {}, t('Refused: '), { text: code(status.code), from: 'code', fmt: 'raw' }, t('. '), t(SAY[status.code] ?? 'See the reason code.'),
+    label && [t(' Box: '), t(label), t('. It '), { text: status.rule, from: 'rule', fmt: 'raw' }, t('.')]));
 }
 
 function clockPanel() {
@@ -272,7 +321,7 @@ function clockPanel() {
 
 export function buildView(data) {
   if (data.clockError) return el('div', {}, header(data), clockPanel(), data.entries && ledger(data), ledgerTools(data));
-  if (data.error) return el('div', {}, header(data), errorPanel(data));
+  if (data.error) return el('div', {}, header(data), errorPanel(data), data.lists && addPane(data)); // an added quote can still be removed
   const flagCount = (id) => (data.output.flags[id] ?? []).length;
   // Review order: needs input first, then most flags, ties by landed rank (spec section eleven). The count is never shown.
   const review = [...data.output.ranked].sort((a, b) => flagCount(b.id) - flagCount(a.id) || a.landedRank - b.landedRank);
@@ -285,6 +334,7 @@ export function buildView(data) {
     pane('compare', hero(data), comparison(data), needsInput(data), byCause(data)),
     pane('costs', costGrid(data), el('h2', { class: 'sub' }, t('How each line is computed, quotes with most flags first')), review.map((r) => quoteDetail(data, r.id))),
     pane('approve', approval(data), printSummary(data)),
-    pane('log', ledger(data), ledgerTools(data))));
+    pane('log', ledger(data), ledgerTools(data)),
+    pane('add', addPane(data))));
 }
-const TABS = [['compare', 'Compare'], ['costs', 'Cost details'], ['approve', 'Approve and export'], ['log', 'Audit log']];
+const TABS = [['compare', 'Compare'], ['costs', 'Cost details'], ['approve', 'Approve and export'], ['log', 'Audit log'], ['add', 'Add a quote']];

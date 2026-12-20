@@ -58,6 +58,13 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Slice 1 reliability blocks resolved (Lakshya, "Take both"): B1 intlFreightInsuranceInPrice and nre are in quote currency, converted once with the goods FX; B3 every line carries an inputs list with per-value provenance. B2 (missing memos for E1.11, E1.14) fixed by the builder: 858.15 and 888.94. E1.14 is FCA, not FOB. Recorded in spec section 11.
 - 2026-12-18: Slice 2 checkpoint answers (Lakshya, "1a 2a 3a 4a 5 yes, ideas 1 2 3"): flags as string lists plus flagNotes, engine never reads the clock (rfq.today), refusal-only approve and export, provenance cleanup with E3.4 tightened, stale evals spec lines fixed, new cases E2.11 to E2.15 and E3.8 (E2 floor 10 to 15, E3 floor 7 to 8). Recorded in spec section 11 and evals/CASES.md.
 - 2026-12-18: Slice 2 reliability blocks (Lakshya, "B1a B2 yes B3 yes"): unknown freight key abstains; strict named Refusal checks in E2.4 and E2.10 (stricter case code); whole-day lead time, real calendar dates, bad decision date gives DATE CHECKS SKIPPED. Recorded in spec section 11.
+- 2026-12-19: E5.6 re-timed on the slice 7 page (Lakshya, "52 sec, chrome , 19 dec"), under the 2 minute limit; merge condition C2 met.
+- 2026-12-19: Slice 7 closed: activity audit PASS on re-audit 2; floors raised as approved in answer 5a (E2 18 to 20, E5 9 to 11, E6 10 to 11, baselines the same). Merge waits for Lakshya's E5.6 re-timing.
+- 2026-12-19: Slice 7 hand pass (checkpoint Q5 a) delegated to the builder (Lakshya, "can you check for me"); done at 1280 and 390 px, recorded in reviews/audit/slice-7-qa.md. The timed run E5.6 stays Lakshya's.
+- 2026-12-19: Slice 7 security LOW-5 (Lakshya, "Keep them filled"): the reviewer name and the note stay filled in across runs; reason and acknowledgement ticks and the award choice are cleared on every new run.
+- 2026-12-19: Slice 7 L2 record corrected (Lakshya, "Yes, correct both"): the builder showed the reliability review's option (b) labeled "(a)". What Lakshya chose and what is built: at most 8 added quotes at once, ids count on (U9 and up), never reused. Spec line for Q1 and the L2 line updated to match.
+- 2026-12-19: Slice 7 reliability blocks (Lakshya, "L1a L2a L3 yes"; L2 means review option (b), see the correction above): USER ENTERED label on added quotes, 8 added quotes at once with ids never reused, freight 2 decimals, E6.5 E6.6 E7.3 data-only edits. Recorded in spec section 11.
+- 2026-12-19: Slice 7 answers (Lakshya, "1a 2a 3a 4a 5a, Other needs note yes"): own-quote form and several reasons plus a note; old slice 7 renamed slice 8. Recorded in spec section 11.
 - 2026-12-19: Next feature asks (Lakshya): several approval reasons plus a note; let a user add their own quotes "a form or the pdf he submit". Plan proposed: the form and several reasons as the next slice after slice 6; reading a submitted PDF is roadmap F2 and comes after Feature 1, since Feature 1 makes no LLM calls. Not built yet.
 - 2026-12-19: Light theme recorded in spec section 11 (Lakshya, "Yes, record it").
 - 2026-12-19: One approval per run (Lakshya, "Yes, refuse it"): approve() refuses ALREADY_APPROVED; E2.16 tests it; spec section 11 line added.
@@ -81,26 +88,26 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for v1 is "recomme
 - 2026-12-18: Resume PDF in the repo root (Lakshya, "Don't add resume"): never committed, .gitignore not changed. Accepted exception to security slice-1 HIGH-1. Commits stage files by name and the staged list is checked for any .pdf before each commit.
 - 2026-12-18: An internal product term from the call and two call quotes reached the first public commit. History rewritten (Lakshya, "Yes, rewrite"): main moved from e1c890b to 9d2c838 the same day. The old commit is unreferenced but stays fetchable by its SHA on GitHub until GitHub purges it; only GitHub Support can force that.
 
-## Current state (2026-12-19, slice 6 done: activity-auditor PASS on re-audit; PR #7 open)
+## Current state (2026-12-19, slice 7 done: activity-auditor PASS on re-audit 2; PR #8 open; E5.6 re-timed at 52 s)
 | Piece | Built | Green |
 | --- | --- | --- |
 | PROJECT_MEMORY.md | yes | n/a |
 | CLAUDE.md standards | yes | n/a |
-| Spec v1 | draft; slice 0 to 6 rules, the ledger format detail and the light theme approved and recorded in section 11 | n/a |
+| Spec v1 | draft; slice 0 to 7 rules, the ledger format detail and the light theme approved and recorded in section 11; old slice 7 renamed slice 8 | n/a |
 | Feature file | draft | awaiting Lakshya |
 | Agents (6) | yes | all six run every slice (reviews/) |
-| Evals spec and cases | E1 to E7 in evals/CASES.md; slice 6 added E2.16 to E2.18 and E5.3 to E5.9 | n/a |
-| Harness (evals/run.mjs) | yes; also checks the page copies of engine and seed, the vercel.json security headers, and that gate.yml copies vercel.json into public/ before deploying | E1 15/15, E2 18/18, E3 8/8, E4 5/5, E5 9/9, E6 10/10, E7 8/8, all gating (E2 floor 18, E5 floor 9 raised 2026-12-19 per "floor yes") |
-| Engine | yes; slice 6 adds approve() for one recorded run (one approval per run, ALREADY_APPROVED), exportCsv with self-check and formula escaping, exportSummary, summarizeRun | green |
-| Page / UI | yes; light theme, sidebar, four tabs (Compare, Cost details, Approve and export, Audit log), session ledger, approval form, CSV, dry run, print summary, run record download and check panel, phone cards; CSP and four headers in vercel.json | E5 9/9; QA 4 findings fixed (reviews/audit/slice-6-qa.md); Lakshya hand-checked downloads and print, timed loop 90 s |
-| Demo-live deploy | preview only, deployed from the local CLI; all five headers verified on the preview; production waits for merge to main plus the three GitHub secrets | preview yes, production no |
+| Evals spec and cases | E1 to E7 in evals/CASES.md; slice 7 added E2.19, E2.20, E5.10, E5.11 and E6.11 | n/a |
+| Harness (evals/run.mjs) | yes; also checks the page copies of engine and seed, the vercel.json security headers, and that gate.yml copies vercel.json into public/ before deploying | E1 15/15, E2 20/20, E3 8/8, E4 5/5, E5 11/11, E6 11/11, E7 8/8, all gating; floors raised at slice 7 close to E2 20, E5 11, E6 11 |
+| Engine | yes; slice 7 adds parseQuoteForm (blank stays blank, text-shift percents), QUOTE_ADDED and QUOTE_REMOVED events, several reason codes plus a note in approve() and the ledger, a 33-column CSV with USER ENTERED labels | green |
+| Page / UI | yes; light theme, sidebar, five tabs (Compare, Cost details, Approve and export, Audit log, Add a quote), add and remove up to 8 typed quotes, reason ticks and a note, user-entered tags, tie-aware hero, typed values kept across redraws; CSP and four headers in vercel.json | E5 11/11 |
+| Demo-live deploy | production live at https://slip-rfq-landed-cost.vercel.app from main 99f9eb7 via CI (secrets set); /version.json matches main | yes; all five security headers verified with curl -sI on production 2026-12-19 (security delta LOW-7 closed) |
 | Sent to the sourcing lead | no | no |
 
 ## Open questions (awaiting Lakshya)
-- Vercel: `vercel link` appears done (.vercel exists, 2026-12-18); still add VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID repo secrets (his logins).
+- Optional: save one CSV and open it in a spreadsheet (slice 7 hand pass could not answer the browser save dialog).
 
 ## Next steps
-0. Next slice (Lakshya's asks, 2026-12-19): add your own quote with a form, and several approval reasons plus a note. Reading a submitted PDF is roadmap F2, after Feature 1. Then spec slice 7: LIMITS.md (add the isWellFormed browser floor, audit N3), production deploy and curl -sI of production headers (security delta LOW-7), pin actions to SHAs (LOW-8).
+0. Slice 8 (was spec slice 7): LIMITS.md (include security LOW-1 accessor note, the run record keeping the note as typed, audit N9 on the R11 check), pin GitHub Actions to SHAs, stranger check on production. Done at slice 7, kept for history: add your own quote and several reasons plus a note. Reading a submitted PDF is roadmap F2, after Feature 1. Old item: LIMITS.md (add the isWellFormed browser floor, audit N3), production deploy and curl -sI of production headers (security delta LOW-7), pin actions to SHAs (LOW-8).
 1. Done at slice 6, kept for history: Slice 6 (approval and exits): build-interviewer checkpoint first. Carried from slice 5: CSP before or with any free-text editor (security slice-5, reliability slice-5 item 8); check ids before they go into view paths if ids become editable (security slice-5 LOW-4); a phone card layout for the 6-column table (idea, not built); Safari, Firefox and screen-reader checks not done. Open ideas for Lakshya: E2.12 USMCA half (checkpoint slice-2); slice 3 ideas 1 to 3; slice 4 ideas 1 to 3; reliability slice-4 8.6 (preflight for 5 free ledger slots). Existing defects P1 to P4 (reliability slice-4 8.5) each need a new E2 case and his OK.
 2. Slice 6 needs Lakshya: E2.4 must pass a ledger once approve() records first, and approve() should require a COMPARE_RUN with a matching outputHash (reliability slice-3 W1, slice-4 5.7, security slice-4 LOW-2); refuse invisible characters in reviewer names (security slice-3 LOW-1).
 3. Slice 5 UI must render every engine string with textContent and wrap compare() in try/catch (security slice-1 LOW-1, slice-2 LOW-1, LOW-3). Slice 6: reject sparse acknowledgedFlags, escape CSV cells (slice-2 LOW-2, LOW-3).

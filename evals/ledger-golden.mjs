@@ -11,7 +11,7 @@ const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
 const EVENTS = [
   ['2026-12-21T09:00:00Z', String.raw`{"field":"fx.CNY","new":7.3,"old":7.1,"scope":"assumption","target":null}`, 0, 'INPUT_EDITED'],
   ['2026-12-21T09:00:00Z', String.raw`{"field":"incoterm","new":"CIF","old":"FOB-ish \"sea\" a\\b","scope":"quote","target":"B"}`, 1, 'INPUT_EDITED'],
-  ['2026-12-21T09:05:00Z', `{"acknowledgedFlags":[],"awardQuoteId":"B","outputHash":"${AB}","reasonCode":"LOWEST_LANDED","reviewer":"Test Reviewer Zoë € \u{1F600}"}`, 2, 'APPROVAL'],
+  ['2026-12-21T09:05:00Z', `{"acknowledgedFlags":[],"awardQuoteId":"B","note":"He said \\"ok\\" a\\\\b","outputHash":"${AB}","reasonCodes":["LOWEST_LANDED"],"reviewer":"Test Reviewer Zoë € \u{1F600}"}`, 2, 'APPROVAL'],
 ];
 
 export function golden() {

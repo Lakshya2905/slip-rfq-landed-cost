@@ -9,8 +9,8 @@
   },
   "E2": {
     "name": "Traps",
-    "floor": 18,
-    "baseline": 18,
+    "floor": 20,
+    "baseline": 20,
     "gating": true,
     "slice": 2
   },
@@ -30,15 +30,15 @@
   },
   "E5": {
     "name": "UI and exits",
-    "floor": 9,
-    "baseline": 9,
+    "floor": 11,
+    "baseline": 11,
     "gating": true,
     "slice": 6
   },
   "E6": {
     "name": "Ledger",
-    "floor": 10,
-    "baseline": 10,
+    "floor": 11,
+    "baseline": 11,
     "gating": true,
     "slice": 3
   },

@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-19T09:17:31.428Z",
-  "commit": "e661dbb",
+  "date": "2026-12-20T04:34:53.640Z",
+  "commit": "232ef7f",
   "strict": false,
   "summary": {
     "E1": {
@@ -11,11 +11,11 @@
       "pipeline": 15
     },
     "E2": {
-      "passed": 18,
-      "total": 18,
-      "floor": 18,
-      "direct": 18,
-      "pipeline": 18
+      "passed": 20,
+      "total": 20,
+      "floor": 20,
+      "direct": 20,
+      "pipeline": 20
     },
     "E3": {
       "passed": 8,
@@ -32,17 +32,17 @@
       "pipeline": 5
     },
     "E5": {
-      "passed": 9,
-      "total": 9,
-      "floor": 9,
-      "direct": 9,
+      "passed": 11,
+      "total": 11,
+      "floor": 11,
+      "direct": 11,
       "pipeline": null
     },
     "E6": {
-      "passed": 10,
-      "total": 10,
-      "floor": 10,
-      "direct": 10,
+      "passed": 11,
+      "total": 11,
+      "floor": 11,
+      "direct": 11,
       "pipeline": null
     },
     "E7": {
@@ -576,7 +576,7 @@
     {
       "id": "E6.7",
       "set": "E6",
-      "title": "Privacy: only the reviewer name, 1 to 80 characters, no extra fields",
+      "title": "Privacy: only the reviewer name and the note as free text, no extra fields",
       "pass": true,
       "directPass": true
     },
@@ -654,6 +654,45 @@
       "id": "E7.8",
       "set": "E7",
       "title": "Tampered pipeline logs are caught; known divergences refuse instead of ranking",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E2.19",
+      "set": "E2",
+      "title": "Quote form: blank is blank, strict numbers, refusals name the field and never echo",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": true
+    },
+    {
+      "id": "E2.20",
+      "set": "E2",
+      "title": "Approval with several reasons and a note: list shape, note rule, OTHER needs a note",
+      "pass": true,
+      "directPass": true,
+      "pipelinePass": true,
+      "reachedPipeline": false
+    },
+    {
+      "id": "E5.10",
+      "set": "E5",
+      "title": "Add and remove a quote on the page: logged, atomic, ids never reused, approval cleared",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E5.11",
+      "set": "E5",
+      "title": "Several reasons and a note reach the page, the CSV and the summary",
+      "pass": true,
+      "directPass": true
+    },
+    {
+      "id": "E6.11",
+      "set": "E6",
+      "title": "QUOTE_ADDED, QUOTE_REMOVED and the new APPROVAL and OVERRIDE payloads are closed",
       "pass": true,
       "directPass": true
     }
