@@ -383,3 +383,12 @@ F4 is recorded in spec section 11 (:221), so it is not drift. E8.5 is a new case
 - A real browser click on the link (I used curl on the local server), and production.
 - The meaning of review-file pointers (reviews/...:N) beyond the first audit's spot checks; F1 covered only specs/ and evals/.
 - The contents of PRIVATE_NOTES.md and DRAFTS_PRIVATE.md.
+
+## Post-merge results (2026-12-20, builder and Lakshya)
+
+- C3, run by the builder after PR #9 merged as 9fbefa2:
+  - `curl -s <prod>/version.json` gives `{"commit":"9fbefa2"}`; `git rev-parse main` starts with 9fbefa2. Match.
+  - `curl -sI <prod>/` shows: content-security-policy permissions-policy referrer-policy x-content-type-options x-frame-options (five of five).
+  - `curl -sI <prod>/limits.txt` gives: HTTP/2 200  content-type: text/plain; charset=utf-8 ; the body is byte-identical to docs/LIMITS.md.
+  - CI on main for that commit: evals success, deploy success.
+- C4, Lakshya's stranger check on production in a private window: 52 seconds, Chrome. His words: "52sec chrome". The date is the day he reported it; he gave no date. Whether he clicked Known limits is not in his report, so it is not recorded as done.
